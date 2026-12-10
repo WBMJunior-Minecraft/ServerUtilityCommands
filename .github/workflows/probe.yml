@@ -5,7 +5,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mc: ["26.1.2", "26.2", "26.3", "26.4"]
+        mc: ["26.3", "26.4"]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,8 +17,9 @@ jobs:
         run: |
           set +e
           JAR=common/build/moddev/artifacts/vanilla-${{ matrix.mc }}-1.jar
-          echo "=== Commands perm"; javap -cp "$JAR" net.minecraft.commands.Commands | grep -iE "perm|LEVEL_"
-          echo "=== perm classes"; unzip -l "$JAR" | grep -oE "net/minecraft/[a-z/]*Permission[A-Za-z$]*\.class" | sort -u | tr '\n' ' '; echo
-          for n in $(unzip -l "$JAR" | grep -oE "net/minecraft/[a-z/]*PermissionProviderCheck[A-Za-z$]*\.class|net/minecraft/[a-z/]*PermissionCheck[A-Za-z$]*\.class" | sort -u); do c=$(echo $n | sed 's#/#.#g; s#\.class##'); echo "--- $c"; javap -cp "$JAR" "$c"; done
-          echo "=== TeleportCommand requires"; javap -cp "$JAR" -p -c net.minecraft.server.commands.TeleportCommand | grep -E "requires|hasPermission|Permission" | sort -u
-          echo "=== CommandBox"; javap -cp "$JAR" -p net.minecraft.commands.CommandBox 2>&1 | head -20
+          echo "=== sugg classes"; unzip -l "$JAR" | grep -oE "net/minecraft/commands/suggestions/[A-Za-z$]*\.class" | sort -u | tr '\n' ' '; echo
+          for n in $(unzip -l "$JAR" | grep -oE "net/minecraft/commands/suggestions/[A-Za-z$]*\.class" | sort -u); do c=$(echo $n | sed 's#/#.#g; s#\.class##'); echo "--- $c"; javap -cp "$JAR" "$c"; done
+          echo "=== castOrThrow"; javap -cp "$JAR" -p -c net.minecraft.commands.suggestions.CustomSuggestion | awk '/castOrThrow\(/,/^$/' | grep -E "invoke|instanceof|ldc|checkcast"
+          echo "=== TriggerCommand suggests"; javap -cp "$JAR" -p -c net.minecraft.server.commands.TriggerCommand | grep -E "suggest|Suggest" | sort -u
+          echo "=== FunctionCommand suggests"; javap -cp "$JAR" -p -c net.minecraft.server.commands.FunctionCommand | grep -E "suggest|Suggest" | sort -u
+          echo "=== RequiredArgumentBuilder"; javap -cp "$JAR" com.mojang.brigadier.builder.RequiredArgumentBuilder | grep suggest
