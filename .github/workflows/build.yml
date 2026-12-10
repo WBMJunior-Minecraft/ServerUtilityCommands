@@ -50,7 +50,7 @@ jobs:
           for loader in fabric neoforge; do
             mkdir -p $loader/runs/server
             echo "eula=true" > $loader/runs/server/eula.txt
-            printf 'level-type=minecraft\\:flat\nonline-mode=false\n' > $loader/runs/server/server.properties
+            printf 'online-mode=false\n' > $loader/runs/server/server.properties
             log=$loader-server.log
             timeout 900 ./gradlew :$loader:runServer -Pmc=${{ matrix.mc }} --console=plain > "$log" 2>&1 < /dev/null || true
             if grep -q "SUC SELFTEST PASSED" "$log"; then

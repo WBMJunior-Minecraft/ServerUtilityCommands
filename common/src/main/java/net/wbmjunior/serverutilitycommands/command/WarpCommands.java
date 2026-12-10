@@ -1,7 +1,7 @@
 package net.wbmjunior.serverutilitycommands.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.wbmjunior.serverutilitycommands.util.Args;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
@@ -35,7 +35,7 @@ public final class WarpCommands {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("warp")
                 .executes(WarpCommands::list)
-                .then(Commands.argument("name", StringArgumentType.word())
+                .then(Commands.argument("name", Args.word())
                         .suggests(WARPS)
                         .executes(WarpCommands::warp)));
 
@@ -43,19 +43,19 @@ public final class WarpCommands {
 
         dispatcher.register(Commands.literal("setwarp")
                 .requires(Perms.OP)
-                .then(Commands.argument("name", StringArgumentType.word())
+                .then(Commands.argument("name", Args.word())
                         .suggests(WARPS)
                         .executes(WarpCommands::setWarp)));
 
         dispatcher.register(Commands.literal("delwarp")
                 .requires(Perms.OP)
-                .then(Commands.argument("name", StringArgumentType.word())
+                .then(Commands.argument("name", Args.word())
                         .suggests(WARPS)
                         .executes(WarpCommands::delWarp)));
     }
 
     private static String name(CommandContext<CommandSourceStack> ctx) {
-        return StringArgumentType.getString(ctx, "name").toLowerCase(Locale.ROOT);
+        return Args.getWord(ctx, "name").toLowerCase(Locale.ROOT);
     }
 
     private static int warp(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
