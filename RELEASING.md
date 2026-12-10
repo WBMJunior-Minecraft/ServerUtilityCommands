@@ -1,6 +1,7 @@
 # Releasing
 
-Releases are built and published by `.github/workflows/release.yml`.
+Releases are built and published by `.github/workflows/release.yml`, which calls the
+shared release workflow in [WBMJunior/mod-workflows](https://github.com/WBMJunior/mod-workflows).
 
 ## Once: add the Modrinth token
 
@@ -35,4 +36,4 @@ A tag like `v1.1.0-beta.1` is published as beta on Modrinth and as a pre-release
 ## Adding a Minecraft version
 
 Add `versions/<mc>.properties` and the version to the matrix in `build.yml`, then raise
-`EXPECTED_JARS` in `release.yml` by 2.
+`expected_jars` in `release.yml` by 2.
