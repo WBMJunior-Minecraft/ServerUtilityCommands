@@ -1,0 +1,189 @@
+name: Release
+
+# Pushing a tag like v1.0.0 (matching `version` in gradle.properties) does this:
+#   1. waits for the Build workflow on that commit to pass (all versions, both loaders,
+#      server start and command tests),
+#   2. takes the jars that run built, so what ships is exactly what was tested,
+#   3. creates a GitHub release with every jar and the CHANGELOG.md section,
+#   4. uploads each jar to Modrinth as its own version, with its loader and game versions.
+#
+# Step 4 only uploads when the repository variable MODRINTH_PUBLISH is "true" and the
+# MODRINTH_TOKEN secret is set. Otherwise, and on pull requests, it does a dry run that
+# lists what it would upload in the run summary.
+#
+# A tag with -alpha or -beta in it (v1.1.0-beta.1) is marked alpha or beta on Modrinth
+# and as a pre-release on GitHub.
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - ".github/scripts/modrinth-publish.sh"
+  workflow_dispatch:
+
+env:
+  MOD_ID: serverutilitycommands
+  MOD_NAME: Server Utility Commands
+  MODRINTH_PROJECT: server-utility-commands
+  FABRIC_DEPENDS: fabric-api
+  NEOFORGE_DEPENDS: ""
+  EXPECTED_JARS: 8
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Check version and wait for tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      version_type: ${{ steps.version.outputs.version_type }}
+      is_tag: ${{ steps.version.outputs.is_tag }}
+      build_run_id: ${{ steps.build.outputs.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read and check the version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -eu
+          version="$(sed -n 's/^version=//p' gradle.properties | tr -d '[:space:]')"
+          if [ "$REF_TYPE" = "tag" ]; then
+            if [ "$REF_NAME" != "v$version" ]; then
+              echo "::error::Tag $REF_NAME doesn't match version=$version in gradle.properties. Tag v$version, or change the version first."
+              exit 1
+            fi
+            echo "is_tag=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_tag=false" >> "$GITHUB_OUTPUT"
+          fi
+          case "$version" in
+            *alpha*) type=alpha ;;
+            *beta*|*rc*|*pre*) type=beta ;;
+            *) type=release ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "version_type=$type" >> "$GITHUB_OUTPUT"
+          echo "Version $version ($type)"
+
+      - name: Wait for the Build workflow on this commit
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eu
+          # Up to 90 minutes: the build plus server tests take a while on all 8 jars.
+          for attempt in $(seq 1 180); do
+            run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$SHA&per_page=20" \
+                    --jq '[.workflow_runs[] | select(.event == "push" or .event == "pull_request")] | sort_by(.created_at) | last')"
+            if [ -n "$run" ] && [ "$run" != "null" ]; then
+              id="$(jq -r .id <<<"$run")"
+              status="$(jq -r .status <<<"$run")"
+              conclusion="$(jq -r .conclusion <<<"$run")"
+              if [ "$status" = "completed" ]; then
+                if [ "$conclusion" = "success" ]; then
+                  echo "Build run $id passed"
+                  echo "run_id=$id" >> "$GITHUB_OUTPUT"
+                  exit 0
+                fi
+                echo "::error::The Build workflow on $SHA ended with '$conclusion', so nothing is released. See $(jq -r .html_url <<<"$run")"
+                exit 1
+              fi
+              echo "Build run $id is $status, checking again in 30 seconds"
+            else
+              echo "No Build run for $SHA yet, checking again in 30 seconds"
+            fi
+            sleep 30
+          done
+          echo "::error::Gave up waiting for the Build workflow on $SHA."
+          exit 1
+
+  release:
+    name: Release
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      VERSION_TYPE: ${{ needs.prepare.outputs.version_type }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the tested jars
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ needs.prepare.outputs.build_run_id }}
+          github-token: ${{ github.token }}
+          pattern: ${{ env.MOD_ID }}-*
+          path: downloaded
+
+      - name: Collect jars
+        run: |
+          set -eu
+          mkdir -p dist
+          find downloaded -name "${MOD_ID}-*-${VERSION}.jar" -exec cp {} dist/ \;
+          ls -l dist
+          count="$(ls dist/*.jar | wc -l)"
+          if [ "$count" -ne "$EXPECTED_JARS" ]; then
+            echo "::error::Expected $EXPECTED_JARS jars for version $VERSION, found $count. Was the version changed after the build?"
+            exit 1
+          fi
+
+      - name: Write release notes
+        run: |
+          set -eu
+          # Take the CHANGELOG.md section whose heading starts with "## <version>".
+          awk -v v="$VERSION" '
+            /^## / { if (found) exit; if (index($0, "## " v) == 1) { found = 1; next } }
+            found { print }
+          ' CHANGELOG.md > notes.md || true
+          if [ ! -s notes.md ]; then
+            echo "See CHANGELOG.md for what changed." > notes.md
+          fi
+          {
+            echo
+            echo "Jars: one per Minecraft version and loader. Fabric needs Fabric API. Only the server needs the mod."
+          } >> notes.md
+          cat notes.md
+
+      - name: Keep the jars from this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ env.VERSION }}
+          path: |
+            dist/*.jar
+            notes.md
+
+      - name: Create the GitHub release
+        if: needs.prepare.outputs.is_tag == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          prerelease=""
+          if [ "$VERSION_TYPE" != "release" ]; then prerelease="--prerelease"; fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.jar --clobber
+          else
+            gh release create "$TAG" dist/*.jar --title "$MOD_NAME $VERSION" --notes-file notes.md $prerelease
+          fi
+
+      - name: Publish to Modrinth
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          DRY_RUN: ${{ (needs.prepare.outputs.is_tag == 'true' && vars.MODRINTH_PUBLISH == 'true') && 'false' || 'true' }}
+        run: bash .github/scripts/modrinth-publish.sh dist notes.md

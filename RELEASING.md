@@ -1,0 +1,37 @@
+# Releasing
+
+Releases are built and published by `.github/workflows/release.yml`.
+
+## Once: turn on Modrinth uploads
+
+1. On Modrinth, open Settings > Personal access tokens and create a token with the
+   **Create versions** scope (nothing else is needed).
+2. In this GitHub repo, open Settings > Secrets and variables > Actions:
+   - under **Secrets**, add `MODRINTH_TOKEN` with that token;
+   - under **Variables**, add `MODRINTH_PUBLISH` with the value `true`.
+
+Until both are set, releases still get built and attached to a GitHub release, and the
+Modrinth step only does a dry run that lists what it would upload.
+
+## Each release
+
+1. Set `version=` in `gradle.properties` and add a `## <version>` section to `CHANGELOG.md`.
+2. Merge to `master`, then tag that commit and push the tag:
+
+   ```
+   git tag v1.0.0
+   git push origin v1.0.0
+   ```
+
+The workflow then waits for the Build workflow on that commit to pass, takes its 8 jars
+(Fabric and NeoForge for each 26.x line), makes the GitHub release, and uploads each jar
+to Modrinth as its own version, for example `1.0.0+26.4-fabric`. The 26.1 jar is listed
+for 26.1, 26.1.1 and 26.1.2. Versions already on Modrinth are skipped, so a failed run
+can be re-run.
+
+A tag like `v1.1.0-beta.1` is published as beta on Modrinth and as a pre-release on GitHub.
+
+## Adding a Minecraft version
+
+Add `versions/<mc>.properties` and the version to the matrix in `build.yml`, then raise
+`EXPECTED_JARS` in `release.yml` by 2.
