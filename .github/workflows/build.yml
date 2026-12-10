@@ -42,6 +42,25 @@ jobs:
             net/wbmjunior/serverutilitycommands/fabric/ServerUtilityCommandsFabric.class
           check neoforge/build/libs/serverutilitycommands-neoforge-${{ matrix.mc }}-*[0-9].jar META-INF/neoforge.mods.toml \
             net/wbmjunior/serverutilitycommands/neoforge/ServerUtilityCommandsNeoForge.class
+      - name: Start a server on each loader
+        env:
+          SUC_SELFTEST: "1"
+        run: |
+          set -u
+          for loader in fabric neoforge; do
+            mkdir -p $loader/runs/server
+            echo "eula=true" > $loader/runs/server/eula.txt
+            printf 'level-type=minecraft\\:flat\nonline-mode=false\n' > $loader/runs/server/server.properties
+            log=$loader-server.log
+            timeout 900 ./gradlew :$loader:runServer -Pmc=${{ matrix.mc }} --console=plain > "$log" 2>&1 < /dev/null || true
+            if grep -q "SUC SELFTEST PASSED" "$log"; then
+              echo "$loader server started and every hook loaded"
+            else
+              tail -n 150 "$log"
+              echo "::error::$loader server self-test failed on ${{ matrix.mc }}"
+              exit 1
+            fi
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: serverutilitycommands-${{ matrix.mc }}

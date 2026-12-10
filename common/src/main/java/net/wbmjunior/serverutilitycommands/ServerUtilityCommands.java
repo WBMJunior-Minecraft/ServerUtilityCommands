@@ -42,6 +42,7 @@ public final class ServerUtilityCommands {
     public static void onServerStarted(MinecraftServer server) {
         PlayerDataStore.open(server);
         ServerDataStore.open(server);
+        if (SelfTest.enabled()) SelfTest.run(server);
     }
 
     public static void onServerStopped(MinecraftServer server) {
