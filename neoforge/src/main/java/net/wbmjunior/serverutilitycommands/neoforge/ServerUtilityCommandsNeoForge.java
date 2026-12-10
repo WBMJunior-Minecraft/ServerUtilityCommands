@@ -30,5 +30,8 @@ public final class ServerUtilityCommandsNeoForge {
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) ServerUtilityCommands.onPlayerJoin(player);
         });
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player) ServerUtilityCommands.onPlayerLeave(player);
+        });
     }
 }

@@ -4,16 +4,25 @@ import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.wbmjunior.serverutilitycommands.command.AdminCommand;
 import net.wbmjunior.serverutilitycommands.command.BackCommand;
 import net.wbmjunior.serverutilitycommands.command.HomeCommands;
 import net.wbmjunior.serverutilitycommands.command.InventoryCommands;
 import net.wbmjunior.serverutilitycommands.command.ModerationCommands;
+import net.wbmjunior.serverutilitycommands.command.PlayerAdminCommands;
+import net.wbmjunior.serverutilitycommands.command.PlayerCommands;
 import net.wbmjunior.serverutilitycommands.command.SpawnCommands;
 import net.wbmjunior.serverutilitycommands.command.TpaCommands;
 import net.wbmjunior.serverutilitycommands.command.WarpCommands;
+import net.wbmjunior.serverutilitycommands.data.PlayerData;
 import net.wbmjunior.serverutilitycommands.data.PlayerDataStore;
 import net.wbmjunior.serverutilitycommands.data.ServerDataStore;
+import net.wbmjunior.serverutilitycommands.gui.GuiMenu;
+import net.wbmjunior.serverutilitycommands.moderation.Freeze;
+import net.wbmjunior.serverutilitycommands.moderation.Mutes;
 import net.wbmjunior.serverutilitycommands.moderation.Vanish;
+import net.wbmjunior.serverutilitycommands.player.Afk;
+import net.wbmjunior.serverutilitycommands.player.DisplayNames;
 import net.wbmjunior.serverutilitycommands.data.StoredLocation;
 import net.wbmjunior.serverutilitycommands.teleport.TpaRequests;
 import org.slf4j.Logger;
@@ -27,7 +36,15 @@ public final class ServerUtilityCommands {
     public static final String MOD_ID = "serverutilitycommands";
     public static final Logger LOG = LoggerFactory.getLogger("Server Utility Commands");
 
+    private static long startedAt = System.currentTimeMillis();
+    private static int ticks;
+
     private ServerUtilityCommands() {}
+
+    /** When the server finished starting, in milliseconds since 1970. */
+    public static long startedAt() {
+        return startedAt;
+    }
 
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         HomeCommands.register(dispatcher);
@@ -37,9 +54,14 @@ public final class ServerUtilityCommands {
         WarpCommands.register(dispatcher);
         InventoryCommands.register(dispatcher);
         ModerationCommands.register(dispatcher);
+        PlayerAdminCommands.register(dispatcher);
+        PlayerCommands.register(dispatcher);
+        AdminCommand.register(dispatcher);
     }
 
     public static void onServerStarted(MinecraftServer server) {
+        startedAt = System.currentTimeMillis();
+        ticks = 0;
         PlayerDataStore.open(server);
         ServerDataStore.open(server);
         if (SelfTest.enabled()) SelfTest.run(server);
@@ -48,17 +70,51 @@ public final class ServerUtilityCommands {
     public static void onServerStopped(MinecraftServer server) {
         TpaRequests.clear();
         Vanish.clear();
+        Afk.clear();
+        PlayerCommands.clear();
         PlayerDataStore.close();
         ServerDataStore.close();
     }
 
-    /** Hides vanished players from someone who just joined. */
+    /**
+     * Hides vanished players from someone who just joined, records when they were first and last seen,
+     * shows their nickname and reminds them if they're muted.
+     */
     public static void onPlayerJoin(ServerPlayer player) {
         Vanish.onJoin(player);
+        PlayerData data = PlayerDataStore.get(player.getUUID());
+        long now = System.currentTimeMillis();
+        data.setName(player.getName().getString());
+        if (data.firstJoined() <= 0) data.setFirstJoined(now);
+        data.setLastSeen(now);
+        PlayerDataStore.save(player.getUUID());
+        if (data.nick() != null && !data.nick().isBlank()) DisplayNames.refresh(player);
+        var mute = Mutes.get(player.getUUID());
+        if (mute != null) player.sendSystemMessage(net.wbmjunior.serverutilitycommands.util.Messages.error(Mutes.describeForPlayer(mute)));
+    }
+
+    /** Records where and when a player left, for /whois and /seen. */
+    public static void onPlayerLeave(ServerPlayer player) {
+        PlayerData data = PlayerDataStore.get(player.getUUID());
+        data.setLastSeen(System.currentTimeMillis());
+        data.setLastLocation(StoredLocation.of(player));
+        PlayerDataStore.save(player.getUUID());
+        Afk.forget(player);
     }
 
     public static void onServerTick(MinecraftServer server) {
         TpaRequests.tick(server);
+        Freeze.tick(server);
+        if (++ticks % 20 == 0) {
+            Afk.tick(server);
+            // Keep open /admin menus current, like health and the server's tick speed.
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (player.containerMenu instanceof GuiMenu menu) {
+                    menu.gui().redraw();
+                    menu.broadcastChanges();
+                }
+            }
+        }
     }
 
     /** Lets /back return a player to where they died. */

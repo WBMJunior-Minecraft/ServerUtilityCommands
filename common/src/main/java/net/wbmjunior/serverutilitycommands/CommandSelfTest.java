@@ -4,6 +4,8 @@ import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundDisguisedChatPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerChatPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
@@ -12,16 +14,31 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.players.NameAndId;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.wbmjunior.serverutilitycommands.data.Mute;
 import net.wbmjunior.serverutilitycommands.data.PlayerDataStore;
 import net.wbmjunior.serverutilitycommands.data.ServerDataStore;
 import net.wbmjunior.serverutilitycommands.data.StoredLocation;
+import net.wbmjunior.serverutilitycommands.gui.Gui;
+import net.wbmjunior.serverutilitycommands.gui.GuiMenu;
+import net.wbmjunior.serverutilitycommands.gui.screen.AdminHome;
+import net.wbmjunior.serverutilitycommands.gui.screen.MuteListGui;
+import net.wbmjunior.serverutilitycommands.gui.screen.PlayerListGui;
+import net.wbmjunior.serverutilitycommands.gui.screen.PlayerPanel;
+import net.wbmjunior.serverutilitycommands.moderation.Freeze;
+import net.wbmjunior.serverutilitycommands.moderation.Mutes;
 import net.wbmjunior.serverutilitycommands.moderation.Vanish;
+import net.wbmjunior.serverutilitycommands.player.Afk;
+import net.wbmjunior.serverutilitycommands.player.DisplayNames;
+import net.wbmjunior.serverutilitycommands.util.Durations;
 import net.wbmjunior.serverutilitycommands.teleport.Teleports;
 
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -33,6 +50,7 @@ final class CommandSelfTest {
     private final List<String> failures;
     private final ServerLevel level;
     private EmbeddedChannel aliceChannel;
+    private final Map<String, EmbeddedChannel> channels = new HashMap<>();
 
     CommandSelfTest(MinecraftServer server, List<String> failures) {
         this.server = server;
@@ -119,6 +137,177 @@ final class CommandSelfTest {
         alice.closeContainer();
         command(bob, "invsee Alice");
         check("a non-operator can't use invsee", !(bob.containerMenu instanceof ChestMenu));
+
+        moderation(alice, bob, carol);
+        playerCommands(alice, bob, carol);
+        adminMenus(alice, bob);
+    }
+
+    private void moderation(ServerPlayer alice, ServerPlayer bob, ServerPlayer carol) {
+        check("durations read 1h30m", Durations.parseMillis("1h30m").orElse(-1) == 5_400_000L);
+        check("durations refuse nonsense", Durations.parseMillis("soon").isEmpty());
+
+        command(bob, "mute Carol 1h");
+        check("a non-operator can't mute", !Mutes.isMuted(carol.getUUID()));
+        long before = System.currentTimeMillis();
+        command(alice, "mute Bob 10m spamming the chat");
+        Mute mute = Mutes.get(bob.getUUID());
+        check("mute with a length and reason mutes Bob", mute != null);
+        check("the mute keeps its reason", mute != null && mute.reason().equals("spamming the chat"));
+        check("the mute lasts 10 minutes", mute != null && Math.abs(mute.until() - before - 600_000L) < 5_000L);
+        clearSeen();
+        command(bob, "me waves at everyone");
+        check("a muted player's /me doesn't reach others", !saw("Carol", "waves at everyone"));
+        check("a muted player is told they're muted", saw("Bob", "You're muted"));
+        clearSeen();
+        command(bob, "msg Carol secret plans");
+        check("a muted player's /msg doesn't arrive", !saw("Carol", "secret plans"));
+        command(alice, "unmute Bob");
+        check("unmute lets Bob talk again", !Mutes.isMuted(bob.getUUID()));
+        clearSeen();
+        command(bob, "me says hello");
+        check("an unmuted player's /me reaches others", saw("Carol", "says hello"));
+
+        command(alice, "mute Carol");
+        Mute open = Mutes.get(carol.getUUID());
+        check("mute with no length has no end", open != null && open.permanent());
+        clearSeen();
+        command(alice, "mutelist");
+        check("mutelist lists Carol", aliceSaw("Carol"));
+        command(alice, "unmute Carol");
+        long now = System.currentTimeMillis();
+        Mutes.mute(carol.getUUID(), new Mute("Carol", now - 2_000, now - 1_000, "", "test"));
+        check("a mute that ran out ends by itself", !Mutes.isMuted(carol.getUUID()));
+
+        command(alice, "warn Bob building too close to spawn");
+        check("warn records a warning", PlayerDataStore.get(bob.getUUID()).warnings().size() == 1);
+        clearSeen();
+        command(alice, "warnings Bob");
+        check("warnings lists the warning", aliceSaw("building too close to spawn"));
+        command(alice, "delwarn Bob 1");
+        check("delwarn removes the warning", PlayerDataStore.get(bob.getUUID()).warnings().isEmpty());
+
+        command(alice, "freeze Bob");
+        check("freeze freezes Bob", Freeze.isFrozen(bob));
+        StoredLocation frozenAt = StoredLocation.of(bob);
+        moveBy(bob, 15, 15);
+        Freeze.tick(server);
+        check("a frozen player is put back when they move", near(bob, frozenAt));
+        command(alice, "unfreeze Bob");
+        check("unfreeze lets Bob move", !Freeze.isFrozen(bob));
+
+        clearSeen();
+        command(alice, "whois Bob");
+        check("whois shows Bob's details", aliceSaw("Warnings"));
+        command(alice, "seen Bob");
+        check("seen says Bob is online", aliceSaw("online now"));
+    }
+
+    private void playerCommands(ServerPlayer alice, ServerPlayer bob, ServerPlayer carol) {
+        bob.setHealth(4f);
+        command(alice, "heal Bob");
+        check("heal restores health", bob.getHealth() == bob.getMaxHealth());
+        bob.getFoodData().setFoodLevel(3);
+        command(alice, "feed Bob");
+        check("feed fills hunger", bob.getFoodData().getFoodLevel() == 20);
+        command(alice, "fly Bob");
+        check("fly lets Bob fly", bob.getAbilities().mayfly);
+        command(alice, "fly Bob");
+        check("fly again takes flight away", !bob.getAbilities().mayfly);
+        command(alice, "god Bob");
+        check("god makes Bob invulnerable", bob.getAbilities().invulnerable);
+        command(alice, "god Bob");
+        check("god again ends it", !bob.getAbilities().invulnerable);
+        command(bob, "fly");
+        check("a non-operator can't use fly", !bob.getAbilities().mayfly);
+
+        command(alice, "setnick Bob &cBobby");
+        check("setnick changes Bob's display name", bob.getDisplayName().getString().equals("Bobby"));
+        check("the nickname shows in the tab list", DisplayNames.tabName(bob) != null
+                && DisplayNames.tabName(bob).getString().contains("Bobby"));
+        command(alice, "setnick Bob off");
+        check("setnick off restores Bob's name", bob.getDisplayName().getString().equals("Bob"));
+
+        command(carol, "afk");
+        check("afk marks Carol AFK", Afk.isAfk(carol));
+        check("AFK shows in the tab list", DisplayNames.tabName(carol) != null
+                && DisplayNames.tabName(carol).getString().startsWith("[AFK]"));
+        command(carol, "afk");
+        check("afk again clears it", !Afk.isAfk(carol));
+
+        clearSeen();
+        command(alice, "broadcast Restart in 5 minutes");
+        check("broadcast reaches everyone", saw("Carol", "[Broadcast] Restart in 5 minutes"));
+        clearSeen();
+        command(bob, "broadcast hi");
+        check("a non-operator can't broadcast", !saw("Carol", "[Broadcast] hi"));
+
+        StoredLocation start = StoredLocation.of(carol);
+        command(carol, "rtp");
+        check("rtp moves Carol", !near(carol, start));
+        check("rtp stays inside the world border", level.getWorldBorder().isWithinBounds(carol.blockPosition()));
+        StoredLocation landed = StoredLocation.of(carol);
+        command(carol, "rtp");
+        check("rtp has a cooldown for non-operators", near(carol, landed));
+    }
+
+    private void adminMenus(ServerPlayer alice, ServerPlayer bob) {
+        command(bob, "admin");
+        check("a non-operator can't open /admin", !(bob.containerMenu instanceof GuiMenu));
+        command(alice, "admin");
+        check("admin opens the dashboard", gui(alice) instanceof AdminHome);
+        press(alice, AdminHome.PLAYERS);
+        check("the players button opens the player list", gui(alice) instanceof PlayerListGui);
+        // Online players are sorted by name: Alice, Bob, Carol.
+        press(alice, 1);
+        check("clicking a head opens that player's panel", gui(alice) instanceof PlayerPanel);
+        bob.setHealth(2f);
+        press(alice, PlayerPanel.HEAL);
+        check("the heal button heals Bob", bob.getHealth() == bob.getMaxHealth());
+        press(alice, PlayerPanel.MUTE);
+        Mute fromMenu = Mutes.get(bob.getUUID());
+        check("the mute button mutes Bob for 10 minutes", fromMenu != null && !fromMenu.permanent()
+                && fromMenu.until() - System.currentTimeMillis() <= PlayerPanel.SHORT_MUTE);
+        press(alice, PlayerPanel.MUTE);
+        check("the same button then unmutes Bob", !Mutes.isMuted(bob.getUUID()));
+        press(alice, PlayerPanel.FREEZE);
+        check("the freeze button freezes Bob", Freeze.isFrozen(bob));
+        press(alice, PlayerPanel.FREEZE);
+        check("pressing it again unfreezes Bob", !Freeze.isFrozen(bob));
+        press(alice, PlayerPanel.FLY);
+        check("the flight button toggles flight", bob.getAbilities().mayfly);
+        press(alice, PlayerPanel.FLY);
+        check("the panel shows the button's new state",
+                alice.containerMenu.slots.get(PlayerPanel.FLY).getItem().getHoverName().getString().endsWith("off"));
+        alice.containerMenu.clicked(PlayerPanel.BACK, 0, ContainerInput.PICKUP, alice);
+        check("a real click on Back returns to the list", gui(alice) instanceof PlayerListGui);
+        check("a click can't take a button out of the menu", alice.containerMenu.getCarried().isEmpty());
+        press(alice, PlayerListGui.BACK);
+        press(alice, AdminHome.MUTES);
+        check("the mutes button opens the mute list", gui(alice) instanceof MuteListGui);
+        alice.closeContainer();
+    }
+
+    private static Gui gui(ServerPlayer player) {
+        return player.containerMenu instanceof GuiMenu menu ? menu.gui() : null;
+    }
+
+    private static void press(ServerPlayer player, int slot) {
+        if (player.containerMenu instanceof GuiMenu menu) menu.press(slot, false, false);
+    }
+
+    private void clearSeen() {
+        for (EmbeddedChannel channel : channels.values()) channel.outboundMessages().clear();
+    }
+
+    /** Whether the player was sent a chat or system message containing the text. */
+    private boolean saw(String player, String text) {
+        for (Object message : channels.get(player).outboundMessages()) {
+            if (message instanceof ClientboundSystemChatPacket chat && chat.content().getString().contains(text)) return true;
+            if (message instanceof ClientboundPlayerChatPacket chat && chat.body().content().contains(text)) return true;
+            if (message instanceof ClientboundDisguisedChatPacket chat && chat.message().getString().contains(text)) return true;
+        }
+        return false;
     }
 
     private ServerPlayer join(String name, boolean op) {
@@ -131,6 +320,7 @@ final class CommandSelfTest {
         EmbeddedChannel channel = new EmbeddedChannel(connection);
         server.getPlayerList().placeNewPlayer(connection, player, cookie);
         if (name.equals("Alice")) aliceChannel = channel;
+        channels.put(name, channel);
         return player;
     }
 

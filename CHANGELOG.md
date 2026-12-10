@@ -25,3 +25,7 @@ Rewritten for Minecraft 26.x, with Fabric and NeoForge builds from one codebase.
 - `/vanish` for operators: hidden from the tab list and from other players, with fake leave and join messages.
 - `/socialspy` for operators.
 - Homes saved by the 1.20.1 version are not carried over.
+- `/admin` dashboard: server status, player list and per-player panels, muted players, warps, and time and weather buttons. It's a chest menu, so players still don't need the mod.
+- Muting with a length and reason (`/mute`, `/unmute`, `/mutelist`). Muted players can't chat, use `/me` or send `/msg`.
+- Warnings (`/warn`, `/warnings`, `/delwarn`), `/freeze` and `/unfreeze`, `/whois` and `/seen`.
+- `/heal`, `/feed`, `/fly`, `/god`, `/nick`, `/setnick`, `/broadcast`, `/afk` (with automatic AFK after 5 minutes) and `/rtp`.

@@ -23,5 +23,7 @@ public final class ServerUtilityCommandsFabric implements ModInitializer {
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
                 ServerUtilityCommands.onPlayerJoin(handler.player));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+                ServerUtilityCommands.onPlayerLeave(handler.player));
     }
 }
