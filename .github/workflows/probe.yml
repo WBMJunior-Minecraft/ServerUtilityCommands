@@ -5,21 +5,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mc: ["26.1.2", "26.2", "26.3", "26.4"]
+        mc: ["26.3", "26.4"]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 25 }
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew :common:compileJava -Pmc=${{ matrix.mc }} -q
+      - run: ./gradlew :common:compileJava -Pmc=${{ matrix.mc }} -q || true
       - name: Print signatures
         run: |
           set +e
           JAR=common/build/moddev/artifacts/vanilla-${{ matrix.mc }}-1.jar
-          echo "JAR=$JAR"
-          echo "=== removePlayerFromWorld"; javap -cp "$JAR" -p -c net.minecraft.server.network.ServerGamePacketListenerImpl | awk '/ removePlayerFromWorld\(/,/^$/' | grep -E "invoke|getfield"
-          echo "=== player field"; javap -cp "$JAR" -p net.minecraft.server.network.ServerGamePacketListenerImpl | grep -E "ServerPlayer player"
-          echo "=== hasDisconnected"; javap -cp "$JAR" net.minecraft.server.level.ServerPlayer | grep -E "hasDisconnected|isRemoved"
-          echo "=== Slot"; javap -cp "$JAR" net.minecraft.world.inventory.Slot | grep -E "index|container|Slot\(|int x|int y|getContainerSlot|mayPlace|mayPickup"
-          echo "=== Menu slots"; javap -cp "$JAR" net.minecraft.world.inventory.AbstractContainerMenu | grep -E " slots;"
+          echo "=== arg classes"; unzip -l "$JAR" | grep -E "net/minecraft/commands/arguments/[A-Za-z]*\.class" | awk '{print $4}' | sed 's#.*/##' | tr '\n' ' '; echo
+          echo "=== SerializableArgument"; javap -cp "$JAR" -p net.minecraft.commands.arguments.SerializableArgument
+          echo "=== castOrThrow"; javap -cp "$JAR" -p -c net.minecraft.commands.arguments.SerializableArgument | awk '/castOrThrow\(/,/^$/' | grep -E "invoke|instanceof|ldc|checkcast"
+          echo "=== Commands.argument"; javap -cp "$JAR" net.minecraft.commands.Commands | grep -E "argument|literal"
+          echo "=== TagCommand"; javap -cp "$JAR" -p -c net.minecraft.server.commands.TagCommand | grep -E "invokestatic.*(Argument|argument)" | sort -u
+          echo "=== TriggerCommand"; javap -cp "$JAR" -p -c net.minecraft.server.commands.TriggerCommand | grep -E "invokestatic.*(Argument|argument)" | sort -u
+          echo "=== StringArgument-like"; for c in $(unzip -l "$JAR" | grep -oE "net/minecraft/commands/arguments/[A-Za-z]*String[A-Za-z]*\.class|net/minecraft/commands/arguments/[A-Za-z]*Word[A-Za-z]*\.class"); do n=$(echo $c | sed 's#/#.#g; s#\.class##'); echo "--- $n"; javap -cp "$JAR" $n; done
+          echo "=== implementers of SerializableArgument (sample)"; for n in EntityArgument MessageArgument ComponentArgument; do javap -cp "$JAR" net.minecraft.commands.arguments.$n | head -2; done
