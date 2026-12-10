@@ -1,7 +1,7 @@
 package net.wbmjunior.serverutilitycommands.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
+
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
@@ -15,6 +15,7 @@ import net.wbmjunior.serverutilitycommands.data.PlayerData;
 import net.wbmjunior.serverutilitycommands.data.PlayerDataStore;
 import net.wbmjunior.serverutilitycommands.data.StoredLocation;
 import net.wbmjunior.serverutilitycommands.teleport.Teleports;
+import net.wbmjunior.serverutilitycommands.util.Args;
 import net.wbmjunior.serverutilitycommands.util.Messages;
 
 import java.util.Map;
@@ -41,20 +42,20 @@ public final class HomeCommands {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("sethome")
                 .executes(ctx -> setHome(ctx, DEFAULT_HOME))
-                .then(Commands.argument("name", StringArgumentType.word())
+                .then(Commands.argument("name", Args.word())
                         .suggests(OWN_HOMES)
-                        .executes(ctx -> setHome(ctx, StringArgumentType.getString(ctx, "name")))));
+                        .executes(ctx -> setHome(ctx, Args.getWord(ctx, "name")))));
 
         dispatcher.register(Commands.literal("home")
                 .executes(ctx -> home(ctx, null))
-                .then(Commands.argument("name", StringArgumentType.word())
+                .then(Commands.argument("name", Args.word())
                         .suggests(OWN_HOMES)
-                        .executes(ctx -> home(ctx, StringArgumentType.getString(ctx, "name")))));
+                        .executes(ctx -> home(ctx, Args.getWord(ctx, "name")))));
 
         dispatcher.register(Commands.literal("delhome")
-                .then(Commands.argument("name", StringArgumentType.word())
+                .then(Commands.argument("name", Args.word())
                         .suggests(OWN_HOMES)
-                        .executes(ctx -> delHome(ctx, StringArgumentType.getString(ctx, "name")))));
+                        .executes(ctx -> delHome(ctx, Args.getWord(ctx, "name")))));
 
         dispatcher.register(Commands.literal("homes").executes(HomeCommands::listHomes));
     }
