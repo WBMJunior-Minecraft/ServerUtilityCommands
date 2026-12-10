@@ -17,4 +17,11 @@ Rewritten for Minecraft 26.x, with Fabric and NeoForge builds from one codebase.
 - Accept and Deny buttons in chat.
 - Multiple named homes (up to 5), `/homes` list, `/delhome`.
 - New `/back` command.
+
+### Added
+- `/spawn` and `/setspawn`.
+- Warps: `/warp`, `/warps`, `/setwarp`, `/delwarp`.
+- `/invsee` and `/endersee` for operators.
+- `/vanish` for operators: hidden from the tab list and from other players, with fake leave and join messages.
+- `/socialspy` for operators.
 - Homes saved by the 1.20.1 version are not carried over.

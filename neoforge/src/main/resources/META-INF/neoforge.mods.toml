@@ -15,6 +15,9 @@ description = '''${description}'''
 # Only the server needs this mod, so clients without it can still join.
 displayTest = "IGNORE_ALL_VERSION"
 
+[[mixins]]
+config = "${mod_id}.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId = "neoforge"
 type = "required"

@@ -6,8 +6,14 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.wbmjunior.serverutilitycommands.command.BackCommand;
 import net.wbmjunior.serverutilitycommands.command.HomeCommands;
+import net.wbmjunior.serverutilitycommands.command.InventoryCommands;
+import net.wbmjunior.serverutilitycommands.command.ModerationCommands;
+import net.wbmjunior.serverutilitycommands.command.SpawnCommands;
 import net.wbmjunior.serverutilitycommands.command.TpaCommands;
+import net.wbmjunior.serverutilitycommands.command.WarpCommands;
 import net.wbmjunior.serverutilitycommands.data.PlayerDataStore;
+import net.wbmjunior.serverutilitycommands.data.ServerDataStore;
+import net.wbmjunior.serverutilitycommands.moderation.Vanish;
 import net.wbmjunior.serverutilitycommands.data.StoredLocation;
 import net.wbmjunior.serverutilitycommands.teleport.TpaRequests;
 import org.slf4j.Logger;
@@ -27,15 +33,27 @@ public final class ServerUtilityCommands {
         HomeCommands.register(dispatcher);
         TpaCommands.register(dispatcher);
         BackCommand.register(dispatcher);
+        SpawnCommands.register(dispatcher);
+        WarpCommands.register(dispatcher);
+        InventoryCommands.register(dispatcher);
+        ModerationCommands.register(dispatcher);
     }
 
     public static void onServerStarted(MinecraftServer server) {
         PlayerDataStore.open(server);
+        ServerDataStore.open(server);
     }
 
     public static void onServerStopped(MinecraftServer server) {
         TpaRequests.clear();
+        Vanish.clear();
         PlayerDataStore.close();
+        ServerDataStore.close();
+    }
+
+    /** Hides vanished players from someone who just joined. */
+    public static void onPlayerJoin(ServerPlayer player) {
+        Vanish.onJoin(player);
     }
 
     public static void onServerTick(MinecraftServer server) {

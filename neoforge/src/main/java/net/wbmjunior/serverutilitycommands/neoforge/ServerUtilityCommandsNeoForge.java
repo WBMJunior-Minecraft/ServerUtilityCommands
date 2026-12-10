@@ -6,6 +6,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -25,6 +26,9 @@ public final class ServerUtilityCommandsNeoForge {
                 ServerUtilityCommands.onServerTick(event.getServer()));
         NeoForge.EVENT_BUS.addListener((LivingDeathEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) ServerUtilityCommands.onPlayerDeath(player);
+        });
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player) ServerUtilityCommands.onPlayerJoin(player);
         });
     }
 }

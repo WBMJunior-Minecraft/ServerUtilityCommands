@@ -16,8 +16,24 @@ Homes, teleport requests and server management commands for Minecraft 26.x, on F
 | `/tpaccept [player]` | Accepts a request (the newest one if no name is given) |
 | `/tpdeny [player]` | Denies a request |
 | `/tpacancel` | Cancels the request you sent |
+| `/spawn` | Teleports to the server spawn |
+| `/warp [name]` | Teleports to a warp; with no name, lists them |
+| `/warps` | Lists the warps; click one to go there |
 
-Requests expire after 60 seconds, or when either player leaves. Player data is saved in `world/serverutilitycommands/players/<uuid>.json`.
+### Operator commands
+
+| Command | What it does |
+| --- | --- |
+| `/setspawn` | Sets where `/spawn` goes (doesn't change the world spawn) |
+| `/setwarp <name>` / `/delwarp <name>` | Creates or removes a warp |
+| `/invsee <player>` | Opens a player's inventory, armor and offhand to view and edit |
+| `/endersee <player>` | Opens a player's ender chest to view and edit |
+| `/vanish` (or `/v`) | Hides you from players who aren't operators, with a fake leave message; ends when you log out |
+| `/socialspy` | Shows you a copy of every `/msg` between other players |
+
+Requests expire after 60 seconds, or when either player leaves. Player data is saved in `world/serverutilitycommands/players/<uuid>.json`, and spawn and warps in `world/serverutilitycommands/server.json`.
+
+Operator commands need permission level 2 (`/op`).
 
 ## Supported versions
 

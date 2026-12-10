@@ -30,6 +30,9 @@ jobs:
             echo "Checking $jar"
             unzip -l "$jar" | grep -q "net/wbmjunior/serverutilitycommands/command/TpaCommands.class"
             unzip -l "$jar" | grep -q "$entry"
+            unzip -l "$jar" | grep -q "serverutilitycommands.mixins.json"
+            unzip -l "$jar" | grep -q "net/wbmjunior/serverutilitycommands/mixin/ServerPlayerMixin.class"
+            unzip -p "$jar" "$meta" | grep -q "serverutilitycommands.mixins.json"
             if unzip -p "$jar" "$meta" | grep -q '\${'; then
               echo "Unfilled placeholder in $meta"; exit 1
             fi

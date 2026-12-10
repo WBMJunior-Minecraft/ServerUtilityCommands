@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.server.level.ServerPlayer;
 import net.wbmjunior.serverutilitycommands.ServerUtilityCommands;
 
@@ -20,5 +21,7 @@ public final class ServerUtilityCommandsFabric implements ModInitializer {
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
             if (entity instanceof ServerPlayer player) ServerUtilityCommands.onPlayerDeath(player);
         });
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+                ServerUtilityCommands.onPlayerJoin(handler.player));
     }
 }

@@ -7,6 +7,7 @@ import java.util.Map;
 public final class PlayerData {
     private LinkedHashMap<String, StoredLocation> homes = new LinkedHashMap<>();
     private StoredLocation back;
+    private boolean socialSpy;
 
     public Map<String, StoredLocation> homes() {
         if (homes == null) homes = new LinkedHashMap<>();
@@ -19,5 +20,13 @@ public final class PlayerData {
 
     public void setBack(StoredLocation back) {
         this.back = back;
+    }
+
+    public boolean socialSpy() {
+        return socialSpy;
+    }
+
+    public void setSocialSpy(boolean socialSpy) {
+        this.socialSpy = socialSpy;
     }
 }
