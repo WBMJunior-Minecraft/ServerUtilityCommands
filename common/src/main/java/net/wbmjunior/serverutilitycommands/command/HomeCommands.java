@@ -7,7 +7,6 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
@@ -29,7 +28,12 @@ public final class HomeCommands {
     private static final SuggestionProvider<CommandSourceStack> OWN_HOMES = (context, builder) -> {
         ServerPlayer player = context.getSource().getPlayer();
         if (player == null) return builder.buildFuture();
-        return SharedSuggestionProvider.suggest(PlayerDataStore.get(player.getUUID()).homes().keySet(), builder);
+        // Plain Brigadier, so this doesn't depend on Minecraft's suggestion helpers, which moved in 26.4.
+        String typed = builder.getRemaining().toLowerCase(java.util.Locale.ROOT);
+        for (String name : PlayerDataStore.get(player.getUUID()).homes().keySet()) {
+            if (name.startsWith(typed)) builder.suggest(name);
+        }
+        return builder.buildFuture();
     };
 
     private HomeCommands() {}

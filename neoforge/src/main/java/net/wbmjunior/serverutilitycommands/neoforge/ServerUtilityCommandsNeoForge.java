@@ -20,7 +20,7 @@ public final class ServerUtilityCommandsNeoForge {
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) ->
                 ServerUtilityCommands.onServerStarted(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) ->
-                ServerUtilityCommands.onServerStopped());
+                ServerUtilityCommands.onServerStopped(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) ->
                 ServerUtilityCommands.onServerTick(event.getServer()));
         NeoForge.EVENT_BUS.addListener((LivingDeathEvent event) -> {

@@ -15,7 +15,7 @@ public final class ServerUtilityCommandsFabric implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 ServerUtilityCommands.registerCommands(dispatcher));
         ServerLifecycleEvents.SERVER_STARTED.register(ServerUtilityCommands::onServerStarted);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> ServerUtilityCommands.onServerStopped());
+        ServerLifecycleEvents.SERVER_STOPPED.register(ServerUtilityCommands::onServerStopped);
         ServerTickEvents.END_SERVER_TICK.register(ServerUtilityCommands::onServerTick);
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
             if (entity instanceof ServerPlayer player) ServerUtilityCommands.onPlayerDeath(player);
