@@ -43,7 +43,6 @@ public final class PlayerListGui extends Gui {
             if (!flags.isEmpty()) head.line(flags, ChatFormatting.RED);
             set(i, head.blank().hint("Click to manage"), c -> show(new PlayerPanel(viewer, player.getUUID())));
         }
-        for (int slot = 45; slot < 54; slot++) set(slot, Screens.filler());
         set(BACK, Screens.back(), c -> show(new AdminHome(viewer)));
         if (shown > 0) set(PREVIOUS, Icon.of(Items.PAPER, "Previous page"), c -> show(new PlayerListGui(viewer, shown - 1)));
         if (shown < pages - 1) set(NEXT, Icon.of(Items.PAPER, "Next page"), c -> show(new PlayerListGui(viewer, shown + 1)));

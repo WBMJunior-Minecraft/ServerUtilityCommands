@@ -11,10 +11,17 @@ import net.wbmjunior.serverutilitycommands.moderation.Vanish;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** Nicknames and the [AFK] tag, in chat and in the tab list. */
 public final class DisplayNames {
     public static final int MAX_NICK_LENGTH = 24;
+
+    /**
+     * Set by loaders that cache display names. NeoForge keeps the chat name until told to work it out
+     * again, so its entry point clears that cache here.
+     */
+    public static Consumer<ServerPlayer> beforeRefresh = player -> {};
 
     private DisplayNames() {}
 
@@ -36,6 +43,7 @@ public final class DisplayNames {
 
     /** Sends the player's new tab list name to everyone who can see them. */
     public static void refresh(ServerPlayer player) {
+        beforeRefresh.accept(player);
         ClientboundPlayerInfoUpdatePacket packet = new ClientboundPlayerInfoUpdatePacket(
                 EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME), List.of(player));
         for (ServerPlayer viewer : player.level().getServer().getPlayerList().getPlayers()) {

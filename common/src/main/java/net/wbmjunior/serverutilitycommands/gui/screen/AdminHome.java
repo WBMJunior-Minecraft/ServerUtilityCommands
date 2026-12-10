@@ -28,7 +28,6 @@ public final class AdminHome extends Gui {
     @Override
     protected void draw() {
         MinecraftServer server = viewer.level().getServer();
-        for (int slot = 0; slot < 45; slot++) set(slot, Screens.filler());
 
         double mspt = server.getCurrentSmoothedTickTime();
         double tps = Math.min(20.0, 1000.0 / Math.max(mspt, 1e-3));
@@ -57,8 +56,8 @@ public final class AdminHome extends Gui {
                 .hint("Click to teleport to one"), c -> show(new WarpListGui(viewer)));
 
         set(DAY, Icon.of(Items.SUNFLOWER, "Set time to day"), c -> Screens.run(viewer, "time set day"));
-        set(NIGHT, Icon.of(Items.BLACK_DYE, "Set time to night"), c -> Screens.run(viewer, "time set night"));
-        set(CLEAR, Icon.of(Items.LIGHT_BLUE_DYE, "Clear weather"), c -> Screens.run(viewer, "weather clear"));
+        set(NIGHT, Icon.of(Items.COAL, "Set time to night"), c -> Screens.run(viewer, "time set night"));
+        set(CLEAR, Icon.of(Items.GLASS_BOTTLE, "Clear weather"), c -> Screens.run(viewer, "weather clear"));
         set(RAIN, Icon.of(Items.WATER_BUCKET, "Make it rain"), c -> Screens.run(viewer, "weather rain"));
         set(THUNDER, Icon.of(Items.TRIDENT, "Start a thunderstorm"), c -> Screens.run(viewer, "weather thunder"));
         set(BROADCAST, Icon.of(Items.BELL, "Broadcast a message").line("Sends a message to every player").blank()

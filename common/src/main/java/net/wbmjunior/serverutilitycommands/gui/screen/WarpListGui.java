@@ -43,7 +43,6 @@ public final class WarpListGui extends Gui {
             });
         }
         if (slot == 0) set(22, Icon.of(Items.MAP, "No warps yet").line("Stand somewhere and use /setwarp <name>"));
-        for (int s = 45; s < 54; s++) set(s, Screens.filler());
         set(BACK, Screens.back(), c -> show(new AdminHome(viewer)));
     }
 }

@@ -16,10 +16,6 @@ final class Screens {
         return Icon.of(Items.ARROW, "Back");
     }
 
-    static Icon filler() {
-        return Icon.of(Items.GRAY_STAINED_GLASS_PANE, " ");
-    }
-
     /** Runs a command as the viewer, so the game checks their permission and reports the result. */
     static void run(ServerPlayer viewer, String command) {
         viewer.level().getServer().getCommands().performPrefixedCommand(viewer.createCommandSourceStack(), command);

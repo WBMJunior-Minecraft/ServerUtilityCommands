@@ -44,8 +44,7 @@ public final class MuteListGui extends Gui {
             set(slot++, icon.blank().hint("Click to unmute"),
                     c -> PlayerActions.unmute(viewer.createCommandSourceStack(), id, mute.name(), online));
         }
-        if (slot == 0) set(22, Icon.of(Items.LIME_DYE, "Nobody is muted"));
-        for (int s = 45; s < 54; s++) set(s, Screens.filler());
+        if (slot == 0) set(22, Icon.of(Items.EMERALD, "Nobody is muted"));
         set(BACK, Screens.back(), c -> show(new AdminHome(viewer)));
     }
 }

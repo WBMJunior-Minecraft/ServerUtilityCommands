@@ -29,7 +29,7 @@ public final class Colors {
                         run.setLength(0);
                     }
                     style = format == ChatFormatting.RESET ? Style.EMPTY
-                            : format.isColor() ? Style.EMPTY.withColor(format) : style.applyFormat(format);
+                            : isColor(code) ? Style.EMPTY.withColor(format) : style.applyFormat(format);
                     i++;
                     continue;
                 }
@@ -43,5 +43,10 @@ public final class Colors {
     /** The text without its &-codes, to count how long a nickname looks. */
     public static String strip(String text) {
         return parse(text).getString();
+    }
+
+    /** Codes 0 to 9 and a to f are colors; the rest (bold, italic and so on) add to the current style. */
+    private static boolean isColor(char code) {
+        return "0123456789abcdef".indexOf(Character.toLowerCase(code)) >= 0;
     }
 }

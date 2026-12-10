@@ -44,7 +44,6 @@ public final class PlayerPanel extends Gui {
 
     @Override
     protected void draw() {
-        for (int slot = 45; slot < 54; slot++) set(slot, Screens.filler());
         set(BACK, Screens.back(), c -> show(new PlayerListGui(viewer, 0)));
         ServerPlayer player = target();
         if (player == null) {
@@ -120,7 +119,7 @@ public final class PlayerPanel extends Gui {
             });
         }
         if (!self) {
-            set(WARN, Icon.of(Items.YELLOW_DYE, "Warn " + name).blank().hint("Click to write the reason in chat"),
+            set(WARN, Icon.of(Items.GOLD_INGOT, "Warn " + name).blank().hint("Click to write the reason in chat"),
                     c -> Screens.suggest(viewer, "warn " + name, "/warn " + name + " "));
             set(KICK, Icon.of(Items.IRON_DOOR, "Kick " + name).blank().hint("Click to write the reason in chat"),
                     c -> Screens.suggest(viewer, "kick " + name, "/kick " + name + " "));
