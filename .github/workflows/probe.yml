@@ -16,18 +16,18 @@ jobs:
       - name: Print signatures
         run: |
           set +e
-          JAR=$(find common/build ~/.gradle -name '*.jar' -size +20M 2>/dev/null | while read j; do unzip -l "$j" 2>/dev/null | grep -q 'net/minecraft/server/players/PlayerList.class' && echo "$j"; done | head -1)
+          JAR=common/build/moddev/artifacts/vanilla-${{ matrix.mc }}-1.jar
           echo "JAR=$JAR"
-          for c in net.minecraft.world.entity.Entity net.minecraft.server.players.PlayerList net.minecraft.server.commands.MsgCommand \
-                   net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket \
-                   net.minecraft.world.inventory.ChestMenu net.minecraft.world.SimpleMenuProvider 'net.minecraft.server.level.ChunkMap$TrackedEntity' \
-                   net.minecraft.server.level.ServerPlayer net.minecraft.world.entity.player.Player net.minecraft.world.entity.player.Inventory \
-                   net.minecraft.network.chat.PlayerChatMessage net.minecraft.server.MinecraftServer net.minecraft.commands.CommandSourceStack \
-                   net.minecraft.server.network.ServerGamePacketListenerImpl net.minecraft.world.level.storage.LevelData net.minecraft.server.level.ServerLevel; do
-            echo "=== $c"
-            javap -cp "$JAR" -public "$c" | grep -iE "broadcastToPlayer|placeNewPlayer|remove\(|broadcastSystemMessage|broadcastAll|getPlayers|sendMessage|sendPrivate|PlayerInfo|createPlayerInitializing|threeRows|sixRows|SimpleMenuProvider\(|updatePlayer|removePlayer|getEnderChestInventory|getInventory|openMenu|getContainerSize|isSpectator|setGameMode|getAbilities|onUpdateAbilities|heal\(|getFoodData|getRespawnData|getSharedSpawn|SpawnPos|respawn|getPlayer\(|getPlayerByName|getOnlinePlayerNames|isOp|getMaxPlayers|getPlayerCount|chat\(|handleChat|broadcastChatMessage|getTabListDisplayName|class |permissions|getEntity|sendSuccess|sendFailure|getGameProfile|nameAndId|setCustomName|setInvulnerable|isInvulnerable|getDisplayName|getName\("
-          done
-          echo "=== find SharedSuggestionProvider"
-          unzip -l "$JAR" | grep -i "SuggestionProvider" | head
-          echo "=== find spawn/respawn classes"
-          unzip -l "$JAR" | grep -iE "RespawnData|LevelData" | head
+          echo "=== MsgCommand"; javap -cp "$JAR" -p net.minecraft.server.commands.MsgCommand
+          echo "=== RespawnData"; javap -cp "$JAR" -p 'net.minecraft.world.level.storage.LevelData$RespawnData' | grep -v lambda
+          echo "=== Inventory"; javap -cp "$JAR" -p net.minecraft.world.entity.player.Inventory | grep -iE "size|items|equipment|getItem|setItem|removeItem|stillValid|setChanged|getSelected|NonNullList|SLOT|class "
+          echo "=== placeNewPlayer"; javap -cp "$JAR" -p -c net.minecraft.server.players.PlayerList | awk '/ placeNewPlayer\(/,/^$/' | grep -E "PlayerInfo|broadcastAll|send|translatable|ldc"
+          echo "=== remove"; javap -cp "$JAR" -p -c net.minecraft.server.players.PlayerList | awk '/ void remove\(/,/^$/' | grep -E "PlayerInfo|broadcastAll|send"
+          echo "=== ServerPlayer.broadcastToPlayer"; javap -cp "$JAR" -p -c net.minecraft.server.level.ServerPlayer | awk '/ broadcastToPlayer\(/,/^$/' | head -30
+          echo "=== left message"; javap -cp "$JAR" -p -c net.minecraft.server.network.ServerGamePacketListenerImpl | grep -B3 -A8 "multiplayer.player.left" | head -30
+          echo "=== send"; javap -cp "$JAR" -p net.minecraft.server.network.ServerCommonPacketListenerImpl | grep -E " send\("
+          echo "=== Container"; javap -cp "$JAR" net.minecraft.world.Container
+          echo "=== SimpleContainer"; javap -cp "$JAR" net.minecraft.world.SimpleContainer | grep -E "SimpleContainer\(|Listener"
+          echo "=== ChatType"; javap -cp "$JAR" net.minecraft.network.chat.ChatType | grep -E "MSG_COMMAND|bind"
+          echo "=== Abilities"; javap -cp "$JAR" -p net.minecraft.world.entity.player.Abilities | grep -E "boolean|float"
+          echo "=== ServerStatus players"; javap -cp "$JAR" -p -c net.minecraft.server.MinecraftServer | grep -iE 'ServerStatus.Players|buildPlayerStatus|getPlayerSample' | head
