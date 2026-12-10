@@ -22,9 +22,26 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build
         run: ./gradlew build -Pmc=${{ matrix.mc }} --stacktrace
+      - name: Check jars
+        run: |
+          set -eu
+          check() {
+            jar="$1"; meta="$2"; entry="$3"
+            echo "Checking $jar"
+            unzip -l "$jar" | grep -q "net/wbmjunior/serverutilitycommands/command/TpaCommands.class"
+            unzip -l "$jar" | grep -q "$entry"
+            if unzip -p "$jar" "$meta" | grep -q '\${'; then
+              echo "Unfilled placeholder in $meta"; exit 1
+            fi
+            unzip -p "$jar" "$meta" | grep -q "${{ matrix.mc }}" || unzip -p "$jar" "$meta" | grep -q "$(echo ${{ matrix.mc }} | cut -d. -f1-2)"
+          }
+          check fabric/build/libs/serverutilitycommands-fabric-${{ matrix.mc }}-*[0-9].jar fabric.mod.json \
+            net/wbmjunior/serverutilitycommands/fabric/ServerUtilityCommandsFabric.class
+          check neoforge/build/libs/serverutilitycommands-neoforge-${{ matrix.mc }}-*[0-9].jar META-INF/neoforge.mods.toml \
+            net/wbmjunior/serverutilitycommands/neoforge/ServerUtilityCommandsNeoForge.class
       - uses: actions/upload-artifact@v4
         with:
           name: serverutilitycommands-${{ matrix.mc }}
           path: |
-            fabric/build/libs/*.jar
-            neoforge/build/libs/*.jar
+            fabric/build/libs/*[0-9].jar
+            neoforge/build/libs/*[0-9].jar
