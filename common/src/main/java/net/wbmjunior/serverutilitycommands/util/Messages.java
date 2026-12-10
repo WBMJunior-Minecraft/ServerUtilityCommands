@@ -1,0 +1,36 @@
+package net.wbmjunior.serverutilitycommands.util;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+
+/**
+ * Plain-text messages. The mod is server-only, so it can't rely on a client
+ * language file: translation keys would show up raw on vanilla clients.
+ */
+public final class Messages {
+    private Messages() {}
+
+    public static MutableComponent success(String text, Object... args) {
+        return Component.literal(text.formatted(args)).withStyle(ChatFormatting.GREEN);
+    }
+
+    public static MutableComponent error(String text, Object... args) {
+        return Component.literal(text.formatted(args)).withStyle(ChatFormatting.RED);
+    }
+
+    public static MutableComponent info(String text, Object... args) {
+        return Component.literal(text.formatted(args)).withStyle(ChatFormatting.GRAY);
+    }
+
+    /** A clickable [label] that runs a command, for example [Accept]. */
+    public static MutableComponent button(String label, String command, ChatFormatting color) {
+        return Component.literal("[" + label + "]").withStyle(style -> style
+                .withColor(color)
+                .withBold(true)
+                .withClickEvent(new ClickEvent.RunCommand(command))
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal(command))));
+    }
+}
