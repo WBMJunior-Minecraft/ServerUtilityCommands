@@ -18,9 +18,8 @@ jobs:
           set +e
           JAR=common/build/moddev/artifacts/vanilla-${{ matrix.mc }}-1.jar
           echo "JAR=$JAR"
-          echo "=== ChunkMap"; javap -cp "$JAR" -p net.minecraft.server.level.ChunkMap | grep -E "entityMap|TrackedEntity|Int2ObjectMap"
-          echo "=== ServerChunkCache"; javap -cp "$JAR" -p net.minecraft.server.level.ServerChunkCache | grep -E "chunkMap|ChunkMap"
-          echo "=== TrackedEntity"; javap -cp "$JAR" -p 'net.minecraft.server.level.ChunkMap$TrackedEntity'
-          echo "=== left method"; javap -cp "$JAR" -p -c net.minecraft.server.network.ServerGamePacketListenerImpl | grep -E "^  [a-z].*\(|multiplayer.player.left" | grep -B1 "multiplayer.player.left"
-          echo "=== PlayerChatMessage"; javap -cp "$JAR" net.minecraft.network.chat.PlayerChatMessage | grep -E "Content|Component"
-          echo "=== RemoveEntities"; javap -cp "$JAR" net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket | grep "Packet("
+          echo "=== removePlayerFromWorld"; javap -cp "$JAR" -p -c net.minecraft.server.network.ServerGamePacketListenerImpl | awk '/ removePlayerFromWorld\(/,/^$/' | grep -E "invoke|getfield"
+          echo "=== player field"; javap -cp "$JAR" -p net.minecraft.server.network.ServerGamePacketListenerImpl | grep -E "ServerPlayer player"
+          echo "=== hasDisconnected"; javap -cp "$JAR" net.minecraft.server.level.ServerPlayer | grep -E "hasDisconnected|isRemoved"
+          echo "=== Slot"; javap -cp "$JAR" net.minecraft.world.inventory.Slot | grep -E "index|container|Slot\(|int x|int y|getContainerSlot|mayPlace|mayPickup"
+          echo "=== Menu slots"; javap -cp "$JAR" net.minecraft.world.inventory.AbstractContainerMenu | grep -E " slots;"
