@@ -20,6 +20,18 @@ jobs:
           LIBS=$(find ~/.gradle/caches/modules-2 -name '*.jar' | grep -E 'authlib|brigadier|datafixerupper|netty-(buffer|common|transport)|joml|guava|blaze3d|fastutil' | tr '\n' ':')
           CP="$JAR:$LIBS"
           P() { echo "=== $1"; javap -cp "$CP" "$1" 2>&1 | grep -vE '^Compiled|lambda\$' ; }
+          for c in net.minecraft.commands.arguments.StringArgument net.minecraft.commands.arguments.MessageArgument net.minecraft.commands.arguments.GameProfileArgument net.minecraft.commands.arguments.EntityArgument \
+                   net.minecraft.world.item.component.ResolvableProfile net.minecraft.world.item.component.ItemLore net.minecraft.core.component.DataComponents net.minecraft.world.inventory.ChestMenu net.minecraft.world.inventory.ClickType \
+                   net.minecraft.world.SimpleContainer net.minecraft.server.MinecraftServer net.minecraft.server.ServerTickRateManager net.minecraft.world.TickRateManager net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket 'net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket$Action' \
+                   net.minecraft.server.players.PlayerList net.minecraft.server.players.NameAndId net.minecraft.server.players.UserBanList net.minecraft.server.players.UserBanListEntry net.minecraft.network.chat.PlayerChatMessage net.minecraft.network.chat.ChatType net.minecraft.world.level.levelgen.Heightmap\$Types \
+                   net.minecraft.world.level.border.WorldBorder net.minecraft.world.level.storage.LevelData net.minecraft.server.level.ServerLevel net.minecraft.world.entity.player.Abilities net.minecraft.world.food.FoodData \
+                   net.minecraft.server.commands.EmoteCommands net.minecraft.server.commands.TeamMsgCommand net.minecraft.server.commands.MsgCommand net.minecraft.server.commands.SayCommand net.minecraft.network.chat.Style net.minecraft.network.chat.TextColor net.minecraft.ChatFormatting; do P "$c"; done
+          echo "=== Player displayname bytecode"; javap -cp "$CP" -c net.minecraft.world.entity.player.Player | awk '/public net.minecraft.network.chat.Component getDisplayName\(\)/,/^$/' | grep -E "invoke"
+          echo "=== ServerGamePacketListenerImpl chat"; javap -cp "$CP" -p net.minecraft.server.network.ServerGamePacketListenerImpl | grep -iE "chat|broadcast"
+          echo "=== ServerPlayer bits2"; javap -cp "$CP" -p net.minecraft.server.level.ServerPlayer | grep -E "getTabListDisplayName|getLastActionTime|resetLastActionTime|teleportTo|setGameMode|gameMode|connection|getIpAddress|clientInformation|latency|getStats|createCommandSourceStack"
+          echo "=== ServerGamePacketListenerImpl latency"; javap -cp "$CP" net.minecraft.server.network.ServerCommonPacketListenerImpl | grep -E "latency|disconnect|getRemoteAddress"
+          echo "=== Connection addr"; javap -cp "$CP" net.minecraft.network.Connection | grep -E "getRemoteAddress|getLoggableAddress|getHostAddress"
+          echo "=== GameProfile"; javap -cp "$CP" com.mojang.authlib.GameProfile
           echo "=== gui top-level classes"; unzip -l "$JAR" | awk '{print $4}' | grep -E '^net/minecraft/client/gui/[A-Za-z]+\.class$|^net/minecraft/client/input/[A-Za-z]+\.class$|^net/minecraft/resources/[A-Za-z]+\.class$' | sort
           for c in net.minecraft.client.gui.GuiGraphics net.minecraft.client.gui.GuiGraphicsExtractor net.minecraft.client.gui.screens.Screen net.minecraft.client.gui.screens.inventory.AbstractContainerScreen \
                    net.minecraft.client.gui.components.AbstractWidget net.minecraft.client.gui.components.AbstractButton net.minecraft.client.gui.components.Button 'net.minecraft.client.gui.components.Button$Builder' \
