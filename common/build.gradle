@@ -13,6 +13,11 @@ neoForge {
 }
 
 
+// Version-specific code. 26.4 changed how commands declare argument suggestions, so a small
+// compat class exists once per side of that change.
+def compatDir = (minecraft_version ==~ /26\.[0-3](\..*)?/) ? 'pre26_4' : 'mc26_4'
+sourceSets.main.java.srcDir("src/compat/${compatDir}/java")
+
 dependencies {
     // Fabric and NeoForge both bundle Fabric Mixin and MixinExtras, so common code can use them.
     // Keep these in step with what both loaders ship.
@@ -32,7 +37,7 @@ configurations {
 }
 
 artifacts {
-    commonJava sourceSets.main.java.sourceDirectories.singleFile
+    sourceSets.main.java.srcDirs.each { commonJava it }
     commonResources sourceSets.main.resources.sourceDirectories.singleFile
 }
 
