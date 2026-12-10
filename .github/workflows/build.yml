@@ -53,8 +53,9 @@ jobs:
             printf 'online-mode=false\n' > $loader/runs/server/server.properties
             log=$loader-server.log
             timeout 900 ./gradlew :$loader:runServer -Pmc=${{ matrix.mc }} --console=plain > "$log" 2>&1 < /dev/null || true
+            grep "SUC SELFTEST" "$log" | sed 's/.*SUC SELFTEST/ /' || true
             if grep -q "SUC SELFTEST PASSED" "$log"; then
-              echo "$loader server started and every hook loaded"
+              echo "$loader server started, every hook loaded and every command check passed"
             else
               tail -n 150 "$log"
               echo "::error::$loader server self-test failed on ${{ matrix.mc }}"

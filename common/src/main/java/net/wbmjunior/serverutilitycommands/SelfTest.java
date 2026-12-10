@@ -29,6 +29,7 @@ final class SelfTest {
             check(failures, "net.minecraft.server.network.ServerGamePacketListenerImpl", "hideLeaveMessage");
             check(failures, "net.minecraft.server.network.ServerGamePacketListenerImpl", "endVanish");
             check(failures, "net.minecraft.server.commands.MsgCommand", "spy");
+            if (failures.isEmpty()) new CommandSelfTest(server, failures).run();
         } catch (Throwable t) {
             ServerUtilityCommands.LOG.error("Self-test error", t);
             failures.add(t.toString());
