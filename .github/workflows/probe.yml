@@ -5,7 +5,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mc: ["26.3", "26.4"]
+        mc: ["26.1.2", "26.2", "26.3", "26.4"]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,9 +17,16 @@ jobs:
         run: |
           set +e
           JAR=common/build/moddev/artifacts/vanilla-${{ matrix.mc }}-1.jar
-          echo "=== sugg classes"; unzip -l "$JAR" | grep -oE "net/minecraft/commands/suggestions/[A-Za-z$]*\.class" | sort -u | tr '\n' ' '; echo
-          for n in $(unzip -l "$JAR" | grep -oE "net/minecraft/commands/suggestions/[A-Za-z$]*\.class" | sort -u); do c=$(echo $n | sed 's#/#.#g; s#\.class##'); echo "--- $c"; javap -cp "$JAR" "$c"; done
-          echo "=== castOrThrow"; javap -cp "$JAR" -p -c net.minecraft.commands.suggestions.CustomSuggestion | awk '/castOrThrow\(/,/^$/' | grep -E "invoke|instanceof|ldc|checkcast"
-          echo "=== TriggerCommand suggests"; javap -cp "$JAR" -p -c net.minecraft.server.commands.TriggerCommand | grep -E "suggest|Suggest" | sort -u
-          echo "=== FunctionCommand suggests"; javap -cp "$JAR" -p -c net.minecraft.server.commands.FunctionCommand | grep -E "suggest|Suggest" | sort -u
-          echo "=== RequiredArgumentBuilder"; javap -cp "$JAR" com.mojang.brigadier.builder.RequiredArgumentBuilder | grep suggest
+          CP="$JAR:$(find ~/.gradle/caches -name 'authlib-*.jar' | head -1)"
+          echo "=== mock player"; javap -cp "$CP" -p -c net.minecraft.gametest.framework.GameTestHelper | awk '/makeMockServerPlayerInLevel\(/,/^$/' | grep -E "invoke|new "
+          echo "=== ServerPlayer ctor"; javap -cp "$CP" net.minecraft.server.level.ServerPlayer | grep -E "ServerPlayer\(|createCommandSourceStack|getRespawnConfig|setRespawnPosition"
+          echo "=== ClientInformation"; javap -cp "$CP" net.minecraft.server.level.ClientInformation | grep -E "createDefault"
+          echo "=== Connection ctor"; javap -cp "$CP" net.minecraft.network.Connection | grep -E "Connection\("
+          echo "=== Cookie"; javap -cp "$CP" net.minecraft.server.network.CommonListenerCookie | grep -E "createInitial|Cookie\("
+          echo "=== placeNewPlayer"; javap -cp "$CP" net.minecraft.server.players.PlayerList | grep -E "placeNewPlayer|void op|deop|isOp|NameAndId|remove\("
+          echo "=== GameProfile"; javap -cp "$CP" com.mojang.authlib.GameProfile | grep -E "GameProfile\("
+          echo "=== Commands exec"; javap -cp "$CP" net.minecraft.commands.Commands | grep -E "performPrefixedCommand|performCommand"
+          echo "=== CSS perm"; javap -cp "$CP" net.minecraft.commands.CommandSourceStack | grep -E "withPermission|withSuppressedOutput|withCallback|withSource"
+          echo "=== PermissionSet"; javap -cp "$CP" net.minecraft.server.permissions.PermissionSet | head -20; javap -cp "$CP" net.minecraft.server.permissions.LevelBasedPermissionSet 2>&1 | head -12
+          echo "=== NameAndId"; javap -cp "$CP" net.minecraft.server.players.NameAndId 2>&1 | grep -E "NameAndId\(|public"
+          echo "=== Embedded"; find ~/.gradle/caches -name 'netty-transport-4*.jar' | head -1
