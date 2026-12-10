@@ -2,16 +2,17 @@
 
 Releases are built and published by `.github/workflows/release.yml`.
 
-## Once: turn on Modrinth uploads
+## Once: add the Modrinth token
 
 1. On Modrinth, open Settings > Personal access tokens and create a token with the
    **Create versions** scope (nothing else is needed).
-2. In this GitHub repo, open Settings > Secrets and variables > Actions:
-   - under **Secrets**, add `MODRINTH_TOKEN` with that token;
-   - under **Variables**, add `MODRINTH_PUBLISH` with the value `true`.
+2. In this GitHub repo, open Settings > Secrets and variables > Actions > Secrets and add
+   `MODRINTH_TOKEN` with that token.
 
-Until both are set, releases still get built and attached to a GitHub release, and the
-Modrinth step only does a dry run that lists what it would upload.
+From then on every version tag uploads to Modrinth. Without the token, releases still get
+built and attached to a GitHub release, and the Modrinth step only does a dry run that
+lists what it would upload. To pause uploads, add the variable `MODRINTH_PUBLISH` with
+the value `false`.
 
 ## Each release
 

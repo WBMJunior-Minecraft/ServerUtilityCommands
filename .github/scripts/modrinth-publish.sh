@@ -9,7 +9,7 @@
 #   VERSION            mod version, e.g. 1.0.0
 #   VERSION_TYPE       release, beta or alpha
 #   DRY_RUN            "true" to only print what would be uploaded
-#   MODRINTH_TOKEN     Modrinth personal access token (needed unless DRY_RUN=true)
+#   MODRINTH_TOKEN     Modrinth personal access token; without it the run is a dry run
 #   FABRIC_DEPENDS     space-separated Modrinth slugs the Fabric jar requires (default: fabric-api)
 #   NEOFORGE_DEPENDS   space-separated Modrinth slugs the NeoForge jar requires (default: none)
 #
@@ -29,8 +29,8 @@ neoforge_depends="${NEOFORGE_DEPENDS-}"
 summary="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 
 if [[ "${DRY_RUN}" != "true" && -z "${MODRINTH_TOKEN:-}" ]]; then
-  echo "::error::Publishing is on but the MODRINTH_TOKEN secret is empty."
-  exit 1
+  echo "::warning::The MODRINTH_TOKEN secret isn't set, so nothing was uploaded to Modrinth. Add it and re-run this job."
+  DRY_RUN=true
 fi
 
 get() {

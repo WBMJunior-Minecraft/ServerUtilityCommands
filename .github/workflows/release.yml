@@ -7,9 +7,9 @@ name: Release
 #   3. creates a GitHub release with every jar and the CHANGELOG.md section,
 #   4. uploads each jar to Modrinth as its own version, with its loader and game versions.
 #
-# Step 4 only uploads when the repository variable MODRINTH_PUBLISH is "true" and the
-# MODRINTH_TOKEN secret is set. Otherwise, and on pull requests, it does a dry run that
-# lists what it would upload in the run summary.
+# Step 4 uploads on every tag once the MODRINTH_TOKEN secret is set. Without the secret,
+# and on pull requests, it does a dry run that lists what it would upload in the run
+# summary. To pause uploads, set the repository variable MODRINTH_PUBLISH to "false".
 #
 # A tag with -alpha or -beta in it (v1.1.0-beta.1) is marked alpha or beta on Modrinth
 # and as a pre-release on GitHub.
@@ -185,5 +185,5 @@ jobs:
       - name: Publish to Modrinth
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
-          DRY_RUN: ${{ (needs.prepare.outputs.is_tag == 'true' && vars.MODRINTH_PUBLISH == 'true') && 'false' || 'true' }}
+          DRY_RUN: ${{ (needs.prepare.outputs.is_tag == 'true' && vars.MODRINTH_PUBLISH != 'false') && 'false' || 'true' }}
         run: bash .github/scripts/modrinth-publish.sh dist notes.md
