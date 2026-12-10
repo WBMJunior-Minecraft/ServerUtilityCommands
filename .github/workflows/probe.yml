@@ -12,21 +12,46 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 25 }
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew :common:compileJava -Pmc=${{ matrix.mc }} -q || true
+      - run: ./gradlew :common:compileJava :fabric:compileJava :neoforge:compileJava -Pmc=${{ matrix.mc }} -q || true
       - name: Print signatures
         run: |
           set +e
           JAR=common/build/moddev/artifacts/vanilla-${{ matrix.mc }}-1.jar
-          CP="$JAR:$(find ~/.gradle/caches -name 'authlib-*.jar' | head -1)"
-          echo "=== mock player"; javap -cp "$CP" -p -c net.minecraft.gametest.framework.GameTestHelper | awk '/makeMockServerPlayerInLevel\(/,/^$/' | grep -E "invoke|new "
-          echo "=== ServerPlayer ctor"; javap -cp "$CP" net.minecraft.server.level.ServerPlayer | grep -E "ServerPlayer\(|createCommandSourceStack|getRespawnConfig|setRespawnPosition"
-          echo "=== ClientInformation"; javap -cp "$CP" net.minecraft.server.level.ClientInformation | grep -E "createDefault"
-          echo "=== Connection ctor"; javap -cp "$CP" net.minecraft.network.Connection | grep -E "Connection\("
-          echo "=== Cookie"; javap -cp "$CP" net.minecraft.server.network.CommonListenerCookie | grep -E "createInitial|Cookie\("
-          echo "=== placeNewPlayer"; javap -cp "$CP" net.minecraft.server.players.PlayerList | grep -E "placeNewPlayer|void op|deop|isOp|NameAndId|remove\("
-          echo "=== GameProfile"; javap -cp "$CP" com.mojang.authlib.GameProfile | grep -E "GameProfile\("
-          echo "=== Commands exec"; javap -cp "$CP" net.minecraft.commands.Commands | grep -E "performPrefixedCommand|performCommand"
-          echo "=== CSS perm"; javap -cp "$CP" net.minecraft.commands.CommandSourceStack | grep -E "withPermission|withSuppressedOutput|withCallback|withSource"
-          echo "=== PermissionSet"; javap -cp "$CP" net.minecraft.server.permissions.PermissionSet | head -20; javap -cp "$CP" net.minecraft.server.permissions.LevelBasedPermissionSet 2>&1 | head -12
-          echo "=== NameAndId"; javap -cp "$CP" net.minecraft.server.players.NameAndId 2>&1 | grep -E "NameAndId\(|public"
-          echo "=== Embedded"; find ~/.gradle/caches -name 'netty-transport-4*.jar' | head -1
+          LIBS=$(find ~/.gradle/caches/modules-2 -name '*.jar' | grep -E 'authlib|brigadier|datafixerupper|netty-(buffer|common|transport)|joml|guava|blaze3d|fastutil' | tr '\n' ':')
+          CP="$JAR:$LIBS"
+          P() { echo "=== $1"; javap -cp "$CP" "$1" 2>&1 | grep -vE '^Compiled|lambda\$' ; }
+          echo "=== gui top-level classes"; unzip -l "$JAR" | awk '{print $4}' | grep -E '^net/minecraft/client/gui/[A-Za-z]+\.class$|^net/minecraft/client/input/[A-Za-z]+\.class$|^net/minecraft/resources/[A-Za-z]+\.class$' | sort
+          for c in net.minecraft.client.gui.GuiGraphics net.minecraft.client.gui.GuiGraphicsExtractor net.minecraft.client.gui.screens.Screen net.minecraft.client.gui.screens.inventory.AbstractContainerScreen \
+                   net.minecraft.client.gui.components.AbstractWidget net.minecraft.client.gui.components.AbstractButton net.minecraft.client.gui.components.Button 'net.minecraft.client.gui.components.Button$Builder' \
+                   net.minecraft.client.gui.components.EditBox net.minecraft.client.gui.components.Tooltip net.minecraft.client.gui.components.AbstractSelectionList 'net.minecraft.client.gui.components.AbstractSelectionList$Entry' \
+                   net.minecraft.client.gui.components.ObjectSelectionList 'net.minecraft.client.gui.components.ObjectSelectionList$Entry' net.minecraft.client.gui.components.AbstractScrollArea net.minecraft.client.gui.components.AbstractContainerWidget \
+                   net.minecraft.client.gui.Font net.minecraft.client.gui.screens.MenuScreens 'net.minecraft.client.gui.screens.MenuScreens$ScreenConstructor' net.minecraft.client.input.KeyEvent net.minecraft.client.input.MouseButtonEvent net.minecraft.client.input.CharacterEvent net.minecraft.client.input.InputWithModifiers \
+                   net.minecraft.client.gui.components.events.GuiEventListener net.minecraft.client.gui.components.events.ContainerEventHandler net.minecraft.client.gui.narration.NarrationElementOutput \
+                   net.minecraft.client.Minecraft net.minecraft.client.player.LocalPlayer \
+                   net.minecraft.resources.Identifier net.minecraft.resources.ResourceLocation net.minecraft.resources.ResourceKey \
+                   net.minecraft.world.item.Item 'net.minecraft.world.item.Item$Properties' 'net.minecraft.world.item.Item$TooltipContext' net.minecraft.world.item.ItemStack net.minecraft.world.InteractionResult \
+                   net.minecraft.world.inventory.MenuType 'net.minecraft.world.inventory.MenuType$MenuSupplier' net.minecraft.world.inventory.AbstractContainerMenu net.minecraft.world.inventory.DataSlot net.minecraft.world.SimpleMenuProvider \
+                   net.minecraft.world.entity.ai.attributes.Attribute net.minecraft.world.entity.ai.attributes.AttributeInstance net.minecraft.world.entity.ai.attributes.AttributeModifier net.minecraft.world.entity.ai.attributes.RangedAttribute net.minecraft.world.entity.ai.attributes.Attributes \
+                   'net.minecraft.core.component.DataComponentType$Builder' net.minecraft.core.component.DataComponentType net.minecraft.world.entity.player.Inventory net.minecraft.world.entity.player.Abilities \
+                   net.minecraft.core.Registry net.minecraft.core.DefaultedRegistry net.minecraft.core.registries.Registries net.minecraft.network.codec.ByteBufCodecs net.minecraft.network.codec.StreamCodec \
+                   net.minecraft.network.protocol.common.custom.CustomPacketPayload 'net.minecraft.network.protocol.common.custom.CustomPacketPayload$Type' net.minecraft.world.item.component.TooltipDisplay net.minecraft.world.effect.MobEffects; do P "$c"; done
+          echo "=== LivingEntity bits"; javap -cp "$CP" net.minecraft.world.entity.LivingEntity | grep -E 'canBeAffected|addEffect|removeEffect|getAttribute\(|isFallFlying|stopFallFlying|forceAddEffect'
+          echo "=== Player bits"; javap -cp "$CP" net.minecraft.world.entity.player.Player | grep -E 'getInventory|openMenu|onUpdateAbilities|getAbilities|isCreative|isSpectator|getItemInHand|tick\('
+          echo "=== ServerPlayer bits"; javap -cp "$CP" net.minecraft.server.level.ServerPlayer | grep -E 'openMenu|tick\(|doTick'
+          echo "=== Entity bits"; javap -cp "$CP" net.minecraft.world.entity.Entity | grep -E 'level\(\)|isClientSide|stopFallFlying|getUUID'
+          echo "=== Level bits"; javap -cp "$CP" net.minecraft.world.level.Level | grep -E 'isClientSide'
+          echo "=== recipe sample"; unzip -p "$JAR" data/minecraft/recipe/beacon.json; unzip -p "$JAR" assets/minecraft/items/diamond.json 2>/dev/null | head -5
+          echo "=== attributes in registry"; javap -cp "$CP" -constants net.minecraft.world.entity.ai.attributes.Attributes | grep -o '"[a-z_.]*"' | tr '\n' ' '
+          echo
+          echo "=== FABRIC JARS"; find ~/.gradle/caches -name 'fabric-*.jar' | grep -E 'networking|screen-handler|events-interaction|lifecycle|item-group|command-api|registry-sync|object-builder|entity-events|transitive|rendering-v1|menu|fabric-api-base' | sort -u
+          FAPI=$(find ~/.gradle/caches -name 'fabric-*.jar' | tr '\n' ':')
+          F() { echo "=== F $1"; javap -cp "$CP:$FAPI" "$1" 2>&1 | grep -vE '^Compiled' ; }
+          for c in net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking 'net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking$PlayPayloadHandler' 'net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking$Context' \
+                   net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType net.fabricmc.fabric.api.menu.v1.ExtendedMenuType \
+                   net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents; do F "$c"; done
+          echo "=== NEOFORGE JARS"; find . ~/.gradle/caches -name 'neoforge-*.jar' 2>/dev/null | grep -v sources | head
+          NJ=$(find . ~/.gradle/caches -name 'neoforge-*.jar' 2>/dev/null | grep -v sources | tr '\n' ':')
+          N() { echo "=== N $1"; javap -cp "$CP:$NJ" "$1" 2>&1 | grep -vE '^Compiled' ; }
+          for c in net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent net.neoforged.neoforge.network.registration.PayloadRegistrar net.neoforged.neoforge.client.network.ClientPacketDistributor net.neoforged.neoforge.network.PacketDistributor \
+                   net.neoforged.neoforge.client.event.RegisterMenuScreensEvent net.neoforged.neoforge.registries.RegisterEvent 'net.neoforged.neoforge.registries.RegisterEvent$RegisterHelper' net.neoforged.neoforge.event.tick.PlayerTickEvent net.neoforged.neoforge.event.entity.living.MobEffectEvent 'net.neoforged.neoforge.event.entity.living.MobEffectEvent$Applicable' \
+                   net.neoforged.neoforge.common.extensions.IMenuTypeExtension net.neoforged.neoforge.common.NeoForgeMod net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent net.neoforged.neoforge.network.handling.IPayloadContext; do N "$c"; done
