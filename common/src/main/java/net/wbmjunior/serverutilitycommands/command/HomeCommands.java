@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.wbmjunior.serverutilitycommands.compat.Suggestions;
 import net.wbmjunior.serverutilitycommands.data.PlayerData;
 import net.wbmjunior.serverutilitycommands.data.PlayerDataStore;
 import net.wbmjunior.serverutilitycommands.data.StoredLocation;
@@ -26,16 +27,15 @@ public final class HomeCommands {
     // TODO: move to the config file once it exists.
     public static final int MAX_HOMES = 5;
 
-    private static final SuggestionProvider<CommandSourceStack> OWN_HOMES = (context, builder) -> {
-        ServerPlayer player = context.getSource().getPlayer();
+    private static final SuggestionProvider<CommandSourceStack> OWN_HOMES = Suggestions.of((source, builder) -> {
+        ServerPlayer player = source.getPlayer();
         if (player == null) return builder.buildFuture();
-        // Plain Brigadier, so this doesn't depend on Minecraft's suggestion helpers, which moved in 26.4.
         String typed = builder.getRemaining().toLowerCase(java.util.Locale.ROOT);
         for (String name : PlayerDataStore.get(player.getUUID()).homes().keySet()) {
             if (name.startsWith(typed)) builder.suggest(name);
         }
         return builder.buildFuture();
-    };
+    });
 
     private HomeCommands() {}
 
