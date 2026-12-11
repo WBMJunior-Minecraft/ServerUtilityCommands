@@ -29,6 +29,7 @@ import net.wbmjunior.serverutilitycommands.gui.screen.AdminHome;
 import net.wbmjunior.serverutilitycommands.gui.screen.MuteListGui;
 import net.wbmjunior.serverutilitycommands.gui.screen.PlayerListGui;
 import net.wbmjunior.serverutilitycommands.gui.screen.PlayerPanel;
+import net.wbmjunior.serverutilitycommands.inventory.CuriosAccess;
 import net.wbmjunior.serverutilitycommands.moderation.Freeze;
 import net.wbmjunior.serverutilitycommands.moderation.Mutes;
 import net.wbmjunior.serverutilitycommands.moderation.Vanish;
@@ -142,6 +143,7 @@ final class CommandSelfTest {
         alice.closeContainer();
         command(bob, "invsee Alice");
         check("a non-operator can't use invsee", !(bob.containerMenu instanceof ChestMenu));
+        curios(alice, bob);
 
         moderation(alice, bob, carol);
         playerCommands(alice, bob, carol);
@@ -397,6 +399,54 @@ final class CommandSelfTest {
 
     private static void press(ServerPlayer player, int slot) {
         if (player.containerMenu instanceof GuiMenu menu) menu.press(slot, false, false);
+    }
+
+    /** /curiosee, only where Curios is installed (the NeoForge test servers for 26.1 to 26.3). */
+    private void curios(ServerPlayer alice, ServerPlayer bob) {
+        if (!CuriosAccess.available()) {
+            ServerUtilityCommands.LOG.info("SUC SELFTEST skipping /curiosee: Curios isn't installed");
+            return;
+        }
+        List<CuriosAccess.SlotRef> slots = curioSlots(bob);
+        if (slots != null && slots.isEmpty()) {
+            // Players may start with no Curios slots; Curios's own command gives Bob a ring slot.
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                    "curios add ring Bob 1");
+            slots = curioSlots(bob);
+        }
+        check("Curios slots can be read", slots != null);
+        if (slots == null) return;
+        ServerUtilityCommands.LOG.info("SUC SELFTEST Bob has {} Curios slots", slots.size());
+        clearSeen();
+        if (slots.isEmpty()) {
+            command(alice, "curiosee Bob");
+            check("curiosee says when a player has no Curios slots", saw("Alice", "has no Curios slots"));
+            return;
+        }
+        CuriosAccess.SlotRef first = slots.get(0);
+        ItemStack before = first.get();
+        first.set(new ItemStack(Items.EMERALD, 2));
+        command(alice, "curiosee Bob");
+        check("curiosee opens a chest view", alice.containerMenu instanceof ChestMenu);
+        check("curiosee shows Bob's first Curios slot first",
+                alice.containerMenu instanceof ChestMenu && alice.containerMenu.slots.get(0).getItem().is(Items.EMERALD));
+        if (alice.containerMenu instanceof ChestMenu) {
+            alice.containerMenu.slots.get(0).set(new ItemStack(Items.GOLD_INGOT));
+        }
+        check("changes in the view reach Bob's slot", first.get().is(Items.GOLD_INGOT));
+        alice.closeContainer();
+        first.set(before);
+        command(bob, "curiosee Alice");
+        check("a non-operator can't use curiosee", !(bob.containerMenu instanceof ChestMenu));
+    }
+
+    private static List<CuriosAccess.SlotRef> curioSlots(ServerPlayer player) {
+        try {
+            return CuriosAccess.slots(player);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            ServerUtilityCommands.LOG.error("SUC SELFTEST couldn't read Curios slots", e);
+            return null;
+        }
     }
 
     private void clearSeen() {

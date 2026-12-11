@@ -37,6 +37,7 @@ jobs:
             unzip -l "$jar" | grep -q "net/wbmjunior/serverutilitycommands/mixin/PlayerListMixin.class"
             unzip -l "$jar" | grep -q "net/wbmjunior/serverutilitycommands/config/Config.class"
             unzip -l "$jar" | grep -q "net/wbmjunior/serverutilitycommands/mixin/PermissionProviderCheckMixin.class"
+            unzip -l "$jar" | grep -q "net/wbmjunior/serverutilitycommands/mixin/CommandsMixin.class"
             unzip -p "$jar" "$meta" | grep -q "serverutilitycommands.mixins.json"
             if unzip -p "$jar" "$meta" | grep -q '\${'; then
               echo "Unfilled placeholder in $meta"; exit 1
@@ -59,6 +60,11 @@ jobs:
             log=$loader-server.log
             timeout 900 ./gradlew :$loader:runServer -Pmc=${{ matrix.mc }} --console=plain > "$log" 2>&1 < /dev/null || true
             grep "SUC SELFTEST" "$log" | sed 's/.*SUC SELFTEST/ /' || true
+            if [ "$loader" = neoforge ] && [ "${{ matrix.mc }}" != "26.4" ] && ! grep -q "Curios found, /curiosee is on" "$log"; then
+              tail -n 150 "$log"
+              echo "::error::Curios didn't load on the NeoForge test server for ${{ matrix.mc }}, so /curiosee wasn't tested"
+              exit 1
+            fi
             if grep -q "SUC SELFTEST PASSED" "$log"; then
               echo "$loader server started, every hook loaded and every command check passed"
             else
