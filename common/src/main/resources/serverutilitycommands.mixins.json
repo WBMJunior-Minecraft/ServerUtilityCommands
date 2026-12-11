@@ -5,7 +5,11 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "ChunkMapAccessor",
+    "CommandsMixin",
     "MsgCommandMixin",
+    "PermissionProviderCheckMixin",
+    "PlayerListMixin",
+    "PlayerMixin",
     "ServerGamePacketListenerImplMixin",
     "ServerPlayerMixin",
     "TrackedEntityInvoker"

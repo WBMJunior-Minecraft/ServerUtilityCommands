@@ -32,6 +32,28 @@ neoForge {
     }
 }
 
+repositories {
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Curios'
+                url = uri('https://maven.theillusivec4.top/')
+            }
+        }
+        filter {
+            includeGroup('top.theillusivec4.curios')
+        }
+    }
+}
+
+dependencies {
+    // Curios runs on the test server so /curiosee is tested. The mod reads Curios by reflection and never
+    // needs it, so it isn't a dependency of the jar.
+    def curios = findProperty('curios_version')
+    if (curios) {
+        runtimeOnly("top.theillusivec4.curios:curios-neoforge:${curios}")
+    }
+}
 
 // Implement mcgradleconventions loader attribute
 def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)

@@ -6,13 +6,17 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.level.ServerPlayer;
 import net.wbmjunior.serverutilitycommands.ServerUtilityCommands;
+import net.wbmjunior.serverutilitycommands.util.Perms;
 
 /** Fabric entry point. It only forwards loader events to the shared code. */
 public final class ServerUtilityCommandsFabric implements ModInitializer {
     @Override
     public void onInitialize() {
+        ServerUtilityCommands.init(FabricLoader.getInstance().getConfigDir());
+        Perms.setBridge(FabricPermissions.find());
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 ServerUtilityCommands.registerCommands(dispatcher));
         ServerLifecycleEvents.SERVER_STARTED.register(ServerUtilityCommands::onServerStarted);
@@ -23,5 +27,7 @@ public final class ServerUtilityCommandsFabric implements ModInitializer {
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
                 ServerUtilityCommands.onPlayerJoin(handler.player));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+                ServerUtilityCommands.onPlayerLeave(handler.player));
     }
 }

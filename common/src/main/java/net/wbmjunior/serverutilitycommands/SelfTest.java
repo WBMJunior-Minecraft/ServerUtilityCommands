@@ -26,9 +26,18 @@ final class SelfTest {
             Class<?> tracked = Class.forName("net.minecraft.server.level.ChunkMap$TrackedEntity");
             if (!TrackedEntityInvoker.class.isAssignableFrom(tracked)) failures.add("TrackedEntityInvoker");
             check(failures, "net.minecraft.server.level.ServerPlayer", "hideVanished");
+            check(failures, "net.minecraft.server.level.ServerPlayer", "tabName");
+            check(failures, "net.minecraft.world.entity.player.Player", "nick");
+            check(failures, "net.minecraft.server.players.PlayerList", "muteChat");
+            check(failures, "net.minecraft.server.players.PlayerList", "muteCommandChat");
             check(failures, "net.minecraft.server.network.ServerGamePacketListenerImpl", "hideLeaveMessage");
             check(failures, "net.minecraft.server.network.ServerGamePacketListenerImpl", "endVanish");
             check(failures, "net.minecraft.server.commands.MsgCommand", "spy");
+            check(failures, "net.minecraft.server.players.PlayerList", "restoreVanish");
+            check(failures, "net.minecraft.server.players.PlayerList", "afterJoin");
+            check(failures, "net.minecraft.server.players.PlayerList", "hideJoinMessage");
+            check(failures, "net.minecraft.server.players.PlayerList", "hideJoinTabEntry");
+            check(failures, "net.minecraft.server.permissions.PermissionProviderCheck", "checkNode");
             if (failures.isEmpty()) new CommandSelfTest(server, failures).run();
         } catch (Throwable t) {
             ServerUtilityCommands.LOG.error("Self-test error", t);

@@ -22,7 +22,7 @@ public final class SocialSpy {
         ServerPlayer sender = source.getPlayer();
         for (ServerPlayer spy : source.getServer().getPlayerList().getPlayers()) {
             if (spy == sender || targets.contains(spy)) continue;
-            if (PlayerDataStore.get(spy.getUUID()).socialSpy() && Perms.isOp(spy)) {
+            if (PlayerDataStore.get(spy.getUUID()).socialSpy() && Perms.has(spy, Perms.SOCIAL_SPY)) {
                 spy.sendSystemMessage(line);
             }
         }
