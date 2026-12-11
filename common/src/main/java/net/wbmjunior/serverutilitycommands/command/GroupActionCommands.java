@@ -1,7 +1,6 @@
 package net.wbmjunior.serverutilitycommands.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.context.StringRange;
 import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.context.CommandContext;
@@ -79,11 +78,9 @@ public final class GroupActionCommands {
         forParse.append(inner.substring(from));
         int shift = inner.length() - forParse.length();
         int swapEnd = lastSwap;
-        CommandDispatcher<CommandSourceStack> dispatcher = source.getServer().getCommands().getDispatcher();
-        ParseResults<CommandSourceStack> parse = dispatcher.parse(forParse.toString(), source);
         int wordStart = inner.lastIndexOf(' ') + 1;
         String word = inner.substring(wordStart);
-        return dispatcher.getCompletionSuggestions(parse).thenApply(found -> {
+        return Suggestions.complete(source, forParse.toString()).thenApply(found -> {
             List<Suggestion> out = new ArrayList<>();
             for (Suggestion s : found.getList()) {
                 if (s.getRange().getStart() < swapEnd) continue;

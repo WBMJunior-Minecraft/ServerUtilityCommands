@@ -23,6 +23,7 @@ import com.mojang.brigadier.suggestion.Suggestion;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.world.level.GameType;
 import net.wbmjunior.serverutilitycommands.command.SpawnCommands;
+import net.wbmjunior.serverutilitycommands.compat.Suggestions;
 import net.wbmjunior.serverutilitycommands.config.Config;
 import net.wbmjunior.serverutilitycommands.data.Group;
 import net.wbmjunior.serverutilitycommands.group.Groups;
@@ -519,10 +520,8 @@ final class CommandSelfTest {
 
     /** What the game would offer when a player presses Tab after typing input (without the slash). */
     private List<String> completions(ServerPlayer player, String input) {
-        var dispatcher = server.getCommands().getDispatcher();
         List<String> out = new ArrayList<>();
-        for (Suggestion s : dispatcher.getCompletionSuggestions(dispatcher.parse(input, player.createCommandSourceStack()))
-                .join().getList()) {
+        for (Suggestion s : Suggestions.complete(player.createCommandSourceStack(), input).join().getList()) {
             out.add(s.getText());
         }
         return out;

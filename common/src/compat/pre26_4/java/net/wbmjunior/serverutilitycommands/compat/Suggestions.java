@@ -1,7 +1,10 @@
 package net.wbmjunior.serverutilitycommands.compat;
 
+import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
+
+import java.util.concurrent.CompletableFuture;
 
 /** 26.1 to 26.3: any Brigadier suggestion provider is accepted. */
 public final class Suggestions {
@@ -11,9 +14,15 @@ public final class Suggestions {
         return (context, builder) -> source.suggest(context.getSource(), builder);
     }
 
+    /** What the game offers a player for the given text (without the slash), as their client would see it. */
+    public static CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> complete(CommandSourceStack source, String input) {
+        CommandDispatcher<CommandSourceStack> dispatcher = source.getServer().getCommands().getDispatcher();
+        return dispatcher.getCompletionSuggestions(dispatcher.parse(input, source));
+    }
+
     @FunctionalInterface
     public interface Source {
-        java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggest(
+        CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggest(
                 CommandSourceStack source, com.mojang.brigadier.suggestion.SuggestionsBuilder builder);
     }
 }
