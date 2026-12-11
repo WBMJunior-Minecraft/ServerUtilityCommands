@@ -45,7 +45,7 @@ public final class GroupPanel extends Gui {
                 .line("Every button acts on the whole group.")
                 .line("Players who are offline are left out."));
         button(BRING, Icon.of(Items.ENDER_PEARL, "Bring them here").line("Teleports the group to you"), "bring " + t);
-        button(SPAWN, Icon.of(Items.RED_BED, "Send them to spawn"), "send " + t + " spawn");
+        button(SPAWN, Icon.of(Items.COMPASS, "Send them to spawn"), "send " + t + " spawn");
         button(FREEZE, Icon.of(Items.ICE, "Freeze").line("They can't move until unfrozen"), "freeze " + t);
         button(UNFREEZE, Icon.of(Items.WATER_BUCKET, "Unfreeze"), "unfreeze " + t);
         button(HEAL, Icon.of(Items.GOLDEN_APPLE, "Heal"), "heal " + t);

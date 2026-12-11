@@ -17,12 +17,10 @@ import java.util.UUID;
 /** Everyone, the non-operators and each saved group. Clicking one opens its group panel. */
 public final class GroupListGui extends Gui {
     public static final int ALL = 0, NONOPS = 1, FIRST_GROUP = 9, BACK = 45, NEW_GROUP = 49, SPLIT = 50;
-    private static final List<Item> WOOL = List.of(Items.RED_WOOL, Items.BLUE_WOOL, Items.LIME_WOOL, Items.YELLOW_WOOL,
-            Items.ORANGE_WOOL, Items.PURPLE_WOOL, Items.CYAN_WOOL, Items.PINK_WOOL, Items.WHITE_WOOL, Items.LIGHT_BLUE_WOOL,
-            Items.MAGENTA_WOOL, Items.GREEN_WOOL, Items.BROWN_WOOL, Items.GRAY_WOOL, Items.LIGHT_GRAY_WOOL, Items.BLACK_WOOL);
-
-    private static final List<String> COLOURS = List.of("red", "blue", "lime", "yellow", "orange", "purple", "cyan", "pink",
-            "white", "light_blue", "magenta", "green", "brown", "gray", "light_gray", "black");
+    /** Plain items, not dyed ones: the dyed items are named differently from 26.2 on. */
+    private static final List<Item> ICONS = List.of(Items.REDSTONE, Items.LAPIS_LAZULI, Items.EMERALD, Items.GOLD_INGOT,
+            Items.COPPER_INGOT, Items.AMETHYST_SHARD, Items.PRISMARINE_SHARD, Items.QUARTZ, Items.IRON_INGOT, Items.DIAMOND,
+            Items.SLIME_BALL, Items.GLOWSTONE_DUST, Items.BLAZE_POWDER, Items.HONEYCOMB, Items.ECHO_SHARD, Items.NETHERITE_INGOT);
 
     public GroupListGui(ServerPlayer viewer) {
         super(viewer, 6);
@@ -31,15 +29,6 @@ public final class GroupListGui extends Gui {
     @Override
     protected Component title() {
         return Component.literal("Player groups");
-    }
-
-    /** A wool colour that matches a group's name when it names one, like red or blue. */
-    static Item wool(String name, int index) {
-        // Longest names first, so light_blue isn't matched as blue.
-        for (int i = COLOURS.size() - 1; i >= 0; i--) {
-            if (name.startsWith(COLOURS.get(i)) && !(COLOURS.get(i).equals("blue") && name.startsWith("light"))) return WOOL.get(i);
-        }
-        return WOOL.get(index % WOOL.size());
     }
 
     @Override
@@ -62,7 +51,7 @@ public final class GroupListGui extends Gui {
             for (String id : members.keySet()) {
                 if (viewer.level().getServer().getPlayerList().getPlayer(UUID.fromString(id)) != null) here++;
             }
-            Icon icon = Icon.of(wool(name, index++), Component.literal("#" + name).withStyle(ChatFormatting.AQUA))
+            Icon icon = Icon.of(ICONS.get(index++ % ICONS.size()), Component.literal("#" + name).withStyle(ChatFormatting.AQUA))
                     .line("%d member%s, %d online".formatted(members.size(), members.size() == 1 ? "" : "s", here));
             int listed = 0;
             for (String member : members.values()) {

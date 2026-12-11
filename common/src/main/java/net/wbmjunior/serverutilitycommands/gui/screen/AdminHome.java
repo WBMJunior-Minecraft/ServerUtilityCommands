@@ -56,7 +56,7 @@ public final class AdminHome extends Gui {
                 .hint("Click to teleport to one"), c -> show(new WarpListGui(viewer)));
 
         int groups = ServerDataStore.get().groups().size();
-        set(GROUPS, Icon.of(Items.WHITE_BANNER, "Groups and events")
+        set(GROUPS, Icon.of(Items.CAMPFIRE, "Groups and events")
                 .line(groups == 0 ? "No saved groups yet" : groups + " saved groups")
                 .line("Bring, freeze, mute, game mode,").line("PvP and countdowns for many players").blank()
                 .hint("Click to open"), c -> show(new GroupListGui(viewer)));
