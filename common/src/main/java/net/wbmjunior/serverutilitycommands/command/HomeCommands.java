@@ -18,14 +18,18 @@ import net.wbmjunior.serverutilitycommands.data.StoredLocation;
 import net.wbmjunior.serverutilitycommands.teleport.Teleports;
 import net.wbmjunior.serverutilitycommands.util.Args;
 import net.wbmjunior.serverutilitycommands.util.Messages;
+import net.wbmjunior.serverutilitycommands.util.Perms;
+import net.wbmjunior.serverutilitycommands.config.Config;
 
 import java.util.Map;
 
 /** /sethome [name], /home [name], /delhome <name>, /homes */
 public final class HomeCommands {
     public static final String DEFAULT_HOME = "home";
-    // TODO: move to the config file once it exists.
-    public static final int MAX_HOMES = 5;
+    /** How many homes this player may set, or -1 for no limit. */
+    public static int maxHomes(ServerPlayer player) {
+        return Perms.has(player, Perms.HOMES_UNLIMITED) ? -1 : Config.get().homes.max;
+    }
 
     private static final SuggestionProvider<CommandSourceStack> OWN_HOMES = Suggestions.of((source, builder) -> {
         ServerPlayer player = source.getPlayer();
@@ -40,24 +44,24 @@ public final class HomeCommands {
     private HomeCommands() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("sethome")
+        dispatcher.register(Commands.literal("sethome").requires(Perms.require(Perms.HOME))
                 .executes(ctx -> setHome(ctx, DEFAULT_HOME))
                 .then(Commands.argument("name", Args.word())
                         .suggests(OWN_HOMES)
                         .executes(ctx -> setHome(ctx, Args.getWord(ctx, "name")))));
 
-        dispatcher.register(Commands.literal("home")
+        dispatcher.register(Commands.literal("home").requires(Perms.require(Perms.HOME))
                 .executes(ctx -> home(ctx, null))
                 .then(Commands.argument("name", Args.word())
                         .suggests(OWN_HOMES)
                         .executes(ctx -> home(ctx, Args.getWord(ctx, "name")))));
 
-        dispatcher.register(Commands.literal("delhome")
+        dispatcher.register(Commands.literal("delhome").requires(Perms.require(Perms.HOME))
                 .then(Commands.argument("name", Args.word())
                         .suggests(OWN_HOMES)
                         .executes(ctx -> delHome(ctx, Args.getWord(ctx, "name")))));
 
-        dispatcher.register(Commands.literal("homes").executes(HomeCommands::listHomes));
+        dispatcher.register(Commands.literal("homes").requires(Perms.require(Perms.HOME)).executes(HomeCommands::listHomes));
     }
 
     private static int setHome(CommandContext<CommandSourceStack> ctx, String name) throws CommandSyntaxException {
@@ -65,8 +69,10 @@ public final class HomeCommands {
         PlayerData data = PlayerDataStore.get(player.getUUID());
         String key = name.toLowerCase(java.util.Locale.ROOT);
 
-        if (!data.homes().containsKey(key) && data.homes().size() >= MAX_HOMES) {
-            ctx.getSource().sendFailure(Messages.error("You already have %d homes. Delete one with /delhome first", MAX_HOMES));
+        int max = maxHomes(player);
+        if (!data.homes().containsKey(key) && max >= 0 && data.homes().size() >= max) {
+            ctx.getSource().sendFailure(Messages.error(max == 0 ? "Homes are turned off on this server"
+                    : "You already have %d homes. Delete one with /delhome first", max));
             return 0;
         }
 
@@ -132,7 +138,8 @@ public final class HomeCommands {
             ctx.getSource().sendFailure(Messages.error("You have no homes yet. Set one with /sethome"));
             return 0;
         }
-        MutableComponent line = Messages.info("Homes (%d/%d): ", homes.size(), MAX_HOMES);
+        MutableComponent line = (maxHomes(player) < 0 ? Messages.info("Homes (%d): ", homes.size())
+                : Messages.info("Homes (%d/%d): ", homes.size(), maxHomes(player)));
         boolean first = true;
         for (String key : homes.keySet()) {
             if (!first) line.append(Component.literal(" "));

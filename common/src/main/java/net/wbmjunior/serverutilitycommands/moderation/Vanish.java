@@ -1,0 +1,131 @@
+package net.wbmjunior.serverutilitycommands.moderation;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.wbmjunior.serverutilitycommands.config.Config;
+import net.wbmjunior.serverutilitycommands.data.PlayerData;
+import net.wbmjunior.serverutilitycommands.data.PlayerDataStore;
+import net.wbmjunior.serverutilitycommands.mixin.ChunkMapAccessor;
+import net.wbmjunior.serverutilitycommands.mixin.TrackedEntityInvoker;
+import net.wbmjunior.serverutilitycommands.util.Messages;
+import net.wbmjunior.serverutilitycommands.util.Perms;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Vanished players are hidden from anyone without serverutilitycommands.command.vanish.see (operators, by
+ * default): their body, their tab list entry, and their join and leave messages. With the config's
+ * vanish.lastsThroughLogout on, someone who logs out vanished comes back vanished, without a join message.
+ */
+public final class Vanish {
+    private static final Set<UUID> VANISHED = new HashSet<>();
+
+    private Vanish() {}
+
+    public static boolean isVanished(ServerPlayer player) {
+        return VANISHED.contains(player.getUUID());
+    }
+
+    /** True when viewer shouldn't see target. */
+    public static boolean isHiddenFrom(ServerPlayer target, ServerPlayer viewer) {
+        return target != viewer && isVanished(target) && !Perms.has(viewer, Perms.SEE_VANISHED);
+    }
+
+    public static void setVanished(ServerPlayer player, boolean vanish) {
+        if (vanish == isVanished(player)) return;
+        List<ServerPlayer> others = player.level().getServer().getPlayerList().getPlayers().stream()
+                .filter(viewer -> viewer != player && !Perms.has(viewer, Perms.SEE_VANISHED))
+                .toList();
+        Component fakeMessage = Component.translatable(vanish ? "multiplayer.player.left" : "multiplayer.player.joined",
+                player.getDisplayName()).withStyle(ChatFormatting.YELLOW);
+
+        if (vanish) {
+            VANISHED.add(player.getUUID());
+            refreshTracking(player); // removes the body first
+            for (ServerPlayer viewer : others) {
+                viewer.connection.send(new ClientboundPlayerInfoRemovePacket(List.of(player.getUUID())));
+                viewer.sendSystemMessage(fakeMessage);
+            }
+        } else {
+            VANISHED.remove(player.getUUID());
+            for (ServerPlayer viewer : others) {
+                // The tab list entry has to arrive before the body, or clients can't show the player.
+                viewer.connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(player)));
+                viewer.sendSystemMessage(fakeMessage);
+            }
+            refreshTracking(player);
+        }
+        remember(player, vanish);
+    }
+
+    /**
+     * Runs as a player is being added to the server, before anyone is told they joined. Someone who left
+     * vanished, and may still vanish, is vanished again here, so the join message and tab list entry skip
+     * those who can't see them.
+     */
+    public static void beforeJoin(ServerPlayer player) {
+        if (!Config.get().vanish.lastsThroughLogout) return;
+        PlayerData data = PlayerDataStore.get(player.getUUID());
+        if (!data.vanished()) return;
+        if (Perms.has(player, Perms.VANISH)) {
+            VANISHED.add(player.getUUID());
+        } else {
+            // They lost the right to vanish while they were away.
+            remember(player, false);
+        }
+    }
+
+    /**
+     * Hides vanished players from the tab list of someone who just joined, and tells someone who joined
+     * vanished that nobody saw them come in.
+     */
+    public static void onJoin(ServerPlayer joined) {
+        if (isVanished(joined)) {
+            joined.sendSystemMessage(Messages.info("You joined vanished, so other players didn't see a join message. Use /vanish to appear"));
+            Component note = Component.empty().withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC)
+                    .append(joined.getDisplayName()).append(" joined vanished");
+            for (ServerPlayer viewer : joined.level().getServer().getPlayerList().getPlayers()) {
+                if (viewer != joined && Perms.has(viewer, Perms.SEE_VANISHED)) viewer.sendSystemMessage(note);
+            }
+        }
+        if (VANISHED.isEmpty() || Perms.has(joined, Perms.SEE_VANISHED)) return;
+        List<UUID> hidden = joined.level().getServer().getPlayerList().getPlayers().stream()
+                .filter(other -> other != joined && isVanished(other))
+                .map(ServerPlayer::getUUID)
+                .toList();
+        if (!hidden.isEmpty()) joined.connection.send(new ClientboundPlayerInfoRemovePacket(hidden));
+    }
+
+    /** Runs when a player leaves. What they'll come back as was already saved by {@link #setVanished}. */
+    public static void forget(ServerPlayer player) {
+        VANISHED.remove(player.getUUID());
+    }
+
+    public static void clear() {
+        VANISHED.clear();
+    }
+
+    private static void remember(ServerPlayer player, boolean vanished) {
+        PlayerData data = PlayerDataStore.get(player.getUUID());
+        boolean keep = vanished && Config.get().vanish.lastsThroughLogout;
+        if (data.vanished() == keep) return;
+        data.setVanished(keep);
+        PlayerDataStore.save(player.getUUID());
+    }
+
+    /** Makes the server re-check, for everyone nearby, whether they should see this player. */
+    private static void refreshTracking(ServerPlayer player) {
+        Object tracked = ((ChunkMapAccessor) player.level().getChunkSource().chunkMap)
+                .serverutilitycommands$getEntityMap().get(player.getId());
+        if (!(tracked instanceof TrackedEntityInvoker invoker)) return;
+        for (ServerPlayer viewer : player.level().players()) {
+            if (viewer != player) invoker.serverutilitycommands$updatePlayer(viewer);
+        }
+    }
+}

@@ -10,23 +10,32 @@ import com.mojang.brigadier.context.CommandContext;
  */
 public final class Args {
     private static ArgumentType<String> word;
+    private static ArgumentType<String> greedy;
 
     private Args() {}
 
     /** One word, letters, digits and _-.+ only. */
-    @SuppressWarnings("unchecked")
     public static synchronized ArgumentType<String> word() {
-        if (word == null) {
-            try {
-                Class<?> wrapper = Class.forName("net.minecraft.commands.arguments.StringArgument");
-                word = (ArgumentType<String>) wrapper.getMethod("word").invoke(null);
-            } catch (ClassNotFoundException e) {
-                word = StringArgumentType.word();
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException("Couldn't create a word argument", e);
-            }
-        }
+        if (word == null) word = create("word", StringArgumentType.word());
         return word;
+    }
+
+    /** Everything to the end of the command, spaces included. */
+    public static synchronized ArgumentType<String> greedy() {
+        if (greedy == null) greedy = create("greedyString", StringArgumentType.greedyString());
+        return greedy;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ArgumentType<String> create(String factory, ArgumentType<String> before26_4) {
+        try {
+            Class<?> wrapper = Class.forName("net.minecraft.commands.arguments.StringArgument");
+            return (ArgumentType<String>) wrapper.getMethod(factory).invoke(null);
+        } catch (ClassNotFoundException e) {
+            return before26_4;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Couldn't create a " + factory + " argument", e);
+        }
     }
 
     public static String getWord(CommandContext<?> ctx, String name) {

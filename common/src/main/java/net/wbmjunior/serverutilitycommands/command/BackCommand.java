@@ -11,13 +11,14 @@ import net.wbmjunior.serverutilitycommands.data.PlayerDataStore;
 import net.wbmjunior.serverutilitycommands.data.StoredLocation;
 import net.wbmjunior.serverutilitycommands.teleport.Teleports;
 import net.wbmjunior.serverutilitycommands.util.Messages;
+import net.wbmjunior.serverutilitycommands.util.Perms;
 
 /** /back: return to where you were before your last teleport, or where you died. */
 public final class BackCommand {
     private BackCommand() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("back").executes(BackCommand::run));
+        dispatcher.register(Commands.literal("back").requires(Perms.require(Perms.BACK)).executes(BackCommand::run));
     }
 
     private static int run(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

@@ -13,8 +13,6 @@ import java.util.UUID;
 
 /** Pending /tpa and /tpahere requests. Each player can have one outgoing request. */
 public final class TpaRequests {
-    /** 60 seconds, in ticks. TODO: move to the config file once it exists. */
-    public static final int TIMEOUT_TICKS = 20 * 60;
 
     /**
      * @param here true for /tpahere: the target comes to the requester.
@@ -29,7 +27,7 @@ public final class TpaRequests {
     public static void add(MinecraftServer server, ServerPlayer requester, ServerPlayer target, boolean here) {
         BY_REQUESTER.remove(requester.getUUID());
         BY_REQUESTER.put(requester.getUUID(), new Request(requester.getUUID(), target.getUUID(), here,
-                server.getTickCount() + TIMEOUT_TICKS));
+                server.getTickCount() + net.wbmjunior.serverutilitycommands.config.Config.get().tpaTimeoutTicks()));
     }
 
     public static Request outgoing(UUID requester) {
