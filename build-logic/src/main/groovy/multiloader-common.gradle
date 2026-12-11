@@ -19,9 +19,9 @@ tasks.withType(Javadoc).configureEach {
 }
 
 tasks.withType(Jar).configureEach {
-    from(rootProject.file('LICENSE')) {
-        rename { "${it}_${mod_name}" }
-    }
+    // LGPL-3.0 asks for both license texts to travel with the jar.
+    from(rootProject.file('COPYING')) { into 'META-INF' }
+    from(rootProject.file('COPYING.LESSER')) { into 'META-INF' }
 }
 
 jar {
@@ -51,6 +51,7 @@ processResources {
             'fabric_loader_version'        : fabric_loader_version,
             'mod_name'                     : mod_name,
             'mod_author'                   : mod_author,
+            'mod_coauthor'                 : mod_coauthor,
             'mod_id'                       : mod_id,
             'license'                      : license,
             'description'                  : project.description,

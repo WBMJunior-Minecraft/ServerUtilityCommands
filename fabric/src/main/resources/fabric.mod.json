@@ -5,7 +5,8 @@
     "name": "${mod_name}",
     "description": "${description}",
     "authors": [
-        "${mod_author}"
+        "${mod_author}",
+        "${mod_coauthor}"
     ],
     "contact": {
         "homepage": "https://modrinth.com/mod/server-utility-commands",
