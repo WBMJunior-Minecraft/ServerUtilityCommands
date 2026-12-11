@@ -11,9 +11,12 @@ import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.server.permissions.PermissionSetSupplier;
 import net.wbmjunior.serverutilitycommands.config.Config;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Predicate;
 
 /**
@@ -32,6 +35,12 @@ public final class Perms {
 
     private static final List<Node> NODES = new ArrayList<>();
     private static Bridge bridge;
+    /**
+     * The command sources whose commands are being read right now, newest first. From 26.4 the game reads
+     * commands with a context that holds only the op level, not who typed the command, so
+     * {@code CommandsMixin} and {@code ServerGamePacketListenerImplMixin} note the source here first.
+     */
+    private static final ThreadLocal<Deque<CommandSourceStack>> READING = ThreadLocal.withInitial(ArrayDeque::new);
 
     // Everyone
     public static final Node HOME = node("home", 0, "/home, /sethome, /delhome and /homes");
@@ -86,6 +95,22 @@ public final class Perms {
 
     public static Bridge bridge() {
         return bridge;
+    }
+
+    /** Called before the game reads a command from {@code source}. Always pair with {@link #doneReading()}. */
+    public static void startReading(CommandSourceStack source) {
+        READING.get().push(source);
+    }
+
+    public static void doneReading() {
+        Deque<CommandSourceStack> sources = READING.get();
+        if (!sources.isEmpty()) sources.pop();
+    }
+
+    /** The source whose command is being read, if its op level is the one being asked about. */
+    static CommandSourceStack readingFor(PermissionSet permissions) {
+        CommandSourceStack source = READING.get().peek();
+        return source != null && Objects.equals(source.permissions(), permissions) ? source : null;
     }
 
     /**
@@ -150,7 +175,11 @@ public final class Perms {
     public record NodeCheck(Node node) implements PermissionCheck {
         public boolean test(PermissionSetSupplier supplier) {
             if (supplier instanceof CommandSourceStack source) return has(source, node);
-            return check(supplier.permissions());
+            // 26.4 reads commands with a context that only knows the op level; find who it is for.
+            PermissionSet permissions = supplier.permissions();
+            CommandSourceStack reading = readingFor(permissions);
+            if (reading != null) return has(reading, node);
+            return check(permissions);
         }
 
         @Override
