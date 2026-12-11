@@ -13,7 +13,7 @@ import net.wbmjunior.serverutilitycommands.util.Durations;
 
 /** The /admin home screen: server health at a glance, and the way into every other screen. */
 public final class AdminHome extends Gui {
-    public static final int PLAYERS = 11, MUTES = 13, WARPS = 15;
+    public static final int PLAYERS = 11, MUTES = 13, WARPS = 15, GROUPS = 22;
     public static final int DAY = 28, NIGHT = 29, CLEAR = 31, RAIN = 32, THUNDER = 33, BROADCAST = 35, STATUS = 4, CLOSE = 40;
 
     public AdminHome(ServerPlayer viewer) {
@@ -54,6 +54,12 @@ public final class AdminHome extends Gui {
         set(WARPS, Icon.of(Items.ENDER_PEARL, "Warps")
                 .line(warps == 0 ? "No warps yet" : warps + " warps").blank()
                 .hint("Click to teleport to one"), c -> show(new WarpListGui(viewer)));
+
+        int groups = ServerDataStore.get().groups().size();
+        set(GROUPS, Icon.of(Items.CAMPFIRE, "Groups and events")
+                .line(groups == 0 ? "No saved groups yet" : groups + " saved groups")
+                .line("Bring, freeze, mute, game mode,").line("PvP and countdowns for many players").blank()
+                .hint("Click to open"), c -> show(new GroupListGui(viewer)));
 
         set(DAY, Icon.of(Items.SUNFLOWER, "Set time to day"), c -> Screens.run(viewer, "time set day"));
         set(NIGHT, Icon.of(Items.COAL, "Set time to night"), c -> Screens.run(viewer, "time set night"));

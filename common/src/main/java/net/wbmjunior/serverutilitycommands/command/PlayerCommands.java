@@ -18,6 +18,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.wbmjunior.serverutilitycommands.data.PlayerDataStore;
+import net.wbmjunior.serverutilitycommands.group.Report;
+import net.wbmjunior.serverutilitycommands.group.Targets;
 import net.wbmjunior.serverutilitycommands.moderation.PlayerActions;
 import net.wbmjunior.serverutilitycommands.player.Afk;
 import net.wbmjunior.serverutilitycommands.player.Colors;
@@ -28,7 +30,7 @@ import net.wbmjunior.serverutilitycommands.util.Durations;
 import net.wbmjunior.serverutilitycommands.util.Messages;
 import net.wbmjunior.serverutilitycommands.util.Perms;
 
-import java.util.Collection;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,21 +47,31 @@ public final class PlayerCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("heal").requires(Perms.require(Perms.HEAL))
-                .executes(ctx -> heal(ctx, List.of(ctx.getSource().getPlayerOrException())))
-                .then(Commands.argument("players", EntityArgument.players())
-                        .executes(ctx -> heal(ctx, EntityArgument.getPlayers(ctx, "players")))));
+                .executes(ctx -> heal(ctx, List.of(ctx.getSource().getPlayerOrException()), null))
+                .then(Targets.argument("players")
+                        .executes(ctx -> {
+                            Targets.Picked picked = Targets.online(ctx, "players");
+                            return heal(ctx, picked.players(), picked);
+                        })));
         dispatcher.register(Commands.literal("feed").requires(Perms.require(Perms.FEED))
-                .executes(ctx -> feed(ctx, List.of(ctx.getSource().getPlayerOrException())))
-                .then(Commands.argument("players", EntityArgument.players())
-                        .executes(ctx -> feed(ctx, EntityArgument.getPlayers(ctx, "players")))));
+                .executes(ctx -> feed(ctx, List.of(ctx.getSource().getPlayerOrException()), null))
+                .then(Targets.argument("players")
+                        .executes(ctx -> {
+                            Targets.Picked picked = Targets.online(ctx, "players");
+                            return feed(ctx, picked.players(), picked);
+                        })));
         dispatcher.register(Commands.literal("fly").requires(Perms.require(Perms.FLY))
-                .executes(ctx -> fly(ctx, ctx.getSource().getPlayerOrException()))
-                .then(Commands.argument("player", EntityArgument.player())
-                        .executes(ctx -> fly(ctx, EntityArgument.getPlayer(ctx, "player")))));
+                .executes(ctx -> fly(ctx, List.of(ctx.getSource().getPlayerOrException()), null, null))
+                .then(Targets.argument("players")
+                        .executes(ctx -> fly(ctx, null, Targets.online(ctx, "players"), null))
+                        .then(Commands.literal("on").executes(ctx -> fly(ctx, null, Targets.online(ctx, "players"), true)))
+                        .then(Commands.literal("off").executes(ctx -> fly(ctx, null, Targets.online(ctx, "players"), false)))));
         dispatcher.register(Commands.literal("god").requires(Perms.require(Perms.GOD))
-                .executes(ctx -> god(ctx, ctx.getSource().getPlayerOrException()))
-                .then(Commands.argument("player", EntityArgument.player())
-                        .executes(ctx -> god(ctx, EntityArgument.getPlayer(ctx, "player")))));
+                .executes(ctx -> god(ctx, List.of(ctx.getSource().getPlayerOrException()), null, null))
+                .then(Targets.argument("players")
+                        .executes(ctx -> god(ctx, null, Targets.online(ctx, "players"), null))
+                        .then(Commands.literal("on").executes(ctx -> god(ctx, null, Targets.online(ctx, "players"), true)))
+                        .then(Commands.literal("off").executes(ctx -> god(ctx, null, Targets.online(ctx, "players"), false)))));
 
         dispatcher.register(Commands.literal("afk").requires(Perms.require(Perms.AFK)).executes(PlayerCommands::afk));
 
@@ -89,48 +101,65 @@ public final class PlayerCommands {
         return ctx.getSource().getEntity() == player;
     }
 
-    private static int heal(CommandContext<CommandSourceStack> ctx, Collection<ServerPlayer> players) {
+    private static int heal(CommandContext<CommandSourceStack> ctx, List<ServerPlayer> players, Targets.Picked picked) {
         for (ServerPlayer player : players) {
             PlayerActions.heal(player);
             if (!self(ctx, player)) player.sendSystemMessage(Messages.success("You were healed"));
         }
-        ctx.getSource().sendSuccess(() -> players.size() == 1
-                ? Messages.success("Healed %s", name(players.iterator().next()))
-                : Messages.success("Healed %d players", players.size()), true);
+        Report.done(ctx.getSource(), "Healed", names(players), "", picked);
         return players.size();
     }
 
-    private static int feed(CommandContext<CommandSourceStack> ctx, Collection<ServerPlayer> players) {
+    private static int feed(CommandContext<CommandSourceStack> ctx, List<ServerPlayer> players, Targets.Picked picked) {
         for (ServerPlayer player : players) {
             PlayerActions.feed(player);
             if (!self(ctx, player)) player.sendSystemMessage(Messages.success("You were fed"));
         }
-        ctx.getSource().sendSuccess(() -> players.size() == 1
-                ? Messages.success("Fed %s", name(players.iterator().next()))
-                : Messages.success("Fed %d players", players.size()), true);
+        Report.done(ctx.getSource(), "Fed", names(players), "", picked);
         return players.size();
     }
 
-    private static int fly(CommandContext<CommandSourceStack> ctx, ServerPlayer player) {
-        boolean fly = PlayerActions.toggleFly(player);
-        if (!self(ctx, player)) player.sendSystemMessage(fly
-                ? Messages.success("You can fly now. Double-tap jump to take off")
-                : Messages.info("You can't fly anymore"));
-        ctx.getSource().sendSuccess(() -> fly
-                ? Messages.success("Flight on for %s", name(player))
-                : Messages.success("Flight off for %s", name(player)), true);
-        return 1;
+    private static List<String> names(List<ServerPlayer> players) {
+        List<String> names = new ArrayList<>();
+        for (ServerPlayer player : players) names.add(name(player));
+        return names;
     }
 
-    private static int god(CommandContext<CommandSourceStack> ctx, ServerPlayer player) {
-        boolean god = PlayerActions.toggleGod(player);
-        if (!self(ctx, player)) player.sendSystemMessage(god
-                ? Messages.success("You can't be hurt now")
-                : Messages.info("You can be hurt again"));
-        ctx.getSource().sendSuccess(() -> god
-                ? Messages.success("God mode on for %s. Changing game mode turns it off", name(player))
-                : Messages.success("God mode off for %s", name(player)), true);
-        return 1;
+    /**
+     * With no on or off, one player is toggled. A list is turned on, unless everyone in it already
+     * has it, in which case it's turned off, so running the same command twice undoes it.
+     */
+    private static boolean pick(List<ServerPlayer> players, Boolean on, java.util.function.Predicate<ServerPlayer> has) {
+        if (on != null) return on;
+        for (ServerPlayer player : players) if (!has.test(player)) return true;
+        return false;
+    }
+
+    private static int fly(CommandContext<CommandSourceStack> ctx, List<ServerPlayer> players, Targets.Picked picked, Boolean on) {
+        if (players == null) players = picked.players();
+        boolean fly = pick(players, on, p -> p.getAbilities().mayfly);
+        for (ServerPlayer player : players) {
+            PlayerActions.setFly(player, fly);
+            if (!self(ctx, player)) player.sendSystemMessage(fly
+                    ? Messages.success("You can fly now. Double-tap jump to take off")
+                    : Messages.info("You can't fly anymore"));
+        }
+        Report.done(ctx.getSource(), fly ? "Flight on for" : "Flight off for", names(players), "", picked);
+        return players.size();
+    }
+
+    private static int god(CommandContext<CommandSourceStack> ctx, List<ServerPlayer> players, Targets.Picked picked, Boolean on) {
+        if (players == null) players = picked.players();
+        boolean god = pick(players, on, p -> p.getAbilities().invulnerable);
+        for (ServerPlayer player : players) {
+            PlayerActions.setGod(player, god);
+            if (!self(ctx, player)) player.sendSystemMessage(god
+                    ? Messages.success("You can't be hurt now")
+                    : Messages.info("You can be hurt again"));
+        }
+        Report.done(ctx.getSource(), god ? "God mode on for" : "God mode off for", names(players),
+                god ? ". Changing game mode turns it off" : "", picked);
+        return players.size();
     }
 
     private static int afk(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

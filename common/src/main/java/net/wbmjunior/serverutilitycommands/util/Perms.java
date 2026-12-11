@@ -71,6 +71,12 @@ public final class Perms {
     public static final Node NICK_OTHERS = node("setnick", 2, "/setnick, for other players' nicknames");
     public static final Node BROADCAST = node("broadcast", 2, "/broadcast");
     public static final Node ADMIN = node("admin", 2, "/admin, the dashboard");
+    public static final Node GROUP = node("group", 2, "/group, to make and change player groups");
+    public static final Node BRING = node("bring", 2, "/bring and /send, to teleport several players at once");
+    public static final Node GAME_MODE = node("gm", 2, "/gm, game mode for several players at once");
+    public static final Node PVP = node("pvp", 2, "/pvp, to turn fighting other players on or off for players");
+    public static final Node ANNOUNCE = node("announce", 2, "/notify, /announce and /countdown");
+    public static final Node EACH = node("each", 2, "/each, which runs a command once for every player in a list");
     public static final Node RELOAD = node("reload", 3, "/suc reload, which rereads the config file");
     // Abilities that aren't commands
     public static final Node SEE_VANISHED = node("vanish.see", 2, "See vanished players");

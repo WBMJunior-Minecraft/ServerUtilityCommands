@@ -42,11 +42,70 @@ Homes, teleport requests and server management commands for Minecraft 26.x, on F
 | `/whois <player>` | Health, game mode, location, ping, address, play time, mute, warnings, first and last seen |
 | `/seen <player>` | When a player was last online |
 | `/heal [players]` / `/feed [players]` | Restores health, or hunger and saturation |
-| `/fly [player]` / `/god [player]` | Toggles flight, or being unable to take damage |
+| `/fly [players] [on\|off]` / `/god [players] [on\|off]` | Flight, or being unable to take damage. With no on or off, one player is toggled, and a list is turned on (or off, if everyone in it already has it) |
 | `/nick <nickname>` / `/nick off` | Sets your display name in chat and the tab list. `&` color codes work, like `&cRed` |
 | `/setnick <player> <nickname>` / `/setnick <player> off` | Sets someone else's nickname |
 | `/broadcast <message>` | Sends an announcement to every player |
 | `/suc reload` | Rereads the config file (needs level 3) |
+
+### Lists of players and groups
+
+Every operator command that takes `<players>` takes a list, written with commas and no spaces:
+
+| You write | It picks |
+| --- | --- |
+| `Alice,Bob` | Alice and Bob |
+| `#red` | everyone in the saved group `red` |
+| `#all,!Bob` | everyone online except Bob (`!` takes players out) |
+| `#nonops` / `#ops` | everyone online who isn't, or is, an operator |
+| `#near:20` | players within 20 blocks of you |
+| `#world:the_nether` | players in a world (`overworld`, `the_nether`, `the_end` or a modded one) |
+| `#team:blue` | players on a scoreboard team |
+| `#random:3` | 3 random players from the rest of the list; on its own, from everyone online |
+| `@a[distance=..10]` | any vanilla selector that picks players |
+
+Tab completion offers names, groups and the built-in lists, and continues after a comma or `!`. A selector has to be the last entry in a list (`Bob,@a[team=red]` works, `@a,!Bob` doesn't), so use `#all,!Bob` to leave someone out. Saved groups keep offline members: mutes and warnings reach them, and other commands skip them and say how many were left out.
+
+| Command | What it does |
+| --- | --- |
+| `/group` | Shows help for groups and lists |
+| `/group list` / `/group show <group>` | Lists the groups, or who's in one, with buttons |
+| `/group add <group> <players>` | Adds players, making the group if it's new |
+| `/group remove <group> <players>` | Takes players out |
+| `/group set <group> <players>` | Replaces who's in it, like `/group set red #red,!Bob` |
+| `/group create <group> [players]` / `clear` / `delete` / `rename <group> <new name>` | Makes, empties, deletes or renames a group |
+| `/group split <players> <count> [prefix]` | Shuffles players into even teams, `#team1`, `#team2` and so on, or `#<prefix>1`... |
+| `/group pick <players> <count> <group>` | Puts random players into a group, like picking who's "it" |
+
+### Events and game nights
+
+| Command | What it does |
+| --- | --- |
+| `/bring <players>` | Teleports players to you. Frozen players stay frozen at the new spot |
+| `/send <players> spawn` / `warp <name>` / `player <player>` / `here` | Teleports players to the spawn, a warp, a player or you |
+| `/gm <mode> [players]` | Game mode for one or many: `survival`, `creative`, `adventure`, `spectator`, or `s`, `c`, `a`, `sp`, `0` to `3` |
+| `/pvp off <players>` / `/pvp on <players>` | Players with PvP off can't hurt other players and can't be hurt by them, arrows included. Lasts through log-outs. `/pvp` lists who has it off |
+| `/notify <players> <message>` | A chat message only those players see |
+| `/announce <players> <message>` | A big title on their screens, also in chat. `Title \| subtitle` splits it in two |
+| `/countdown <seconds> [players] [end message]` | Counts down on their screens with a tick each second, then shows `Go!` or your message. `/countdown stop` ends it |
+| `/each <players> <command>` | Runs a command once per player, with `{player}` swapped for each name, like `/each #red give {player} bread 4`. Runs with your own permissions |
+
+A game night might go like this:
+
+```
+/group split #nonops 2 team        shuffle everyone into #team1 and #team2
+/send #team1 warp red_base         and send each team to its base
+/send #team2 warp blue_base
+/gm adventure #nonops              no breaking the map
+/freeze #nonops                    hold everyone still for the rules
+/announce #nonops Capture the flag | First to 3 wins
+/unfreeze #nonops
+/countdown 10 #nonops Fight!
+/group remove team1 Sam            Sam had to leave early
+/pvp off Sam                       or sit someone out without kicking them
+/each #team1 give {player} golden_apple 1
+/bring #all                        everyone back for the prizes
+```
 
 ### Admin dashboard
 
@@ -56,9 +115,10 @@ Homes, teleport requests and server management commands for Minecraft 26.x, on F
 - **Players:** every online player as their head. Clicking one opens their panel, with buttons to teleport to them or bring them over, open their inventory or ender chest, heal, feed, switch game mode, toggle flight and god mode, freeze, mute (left click 10 minutes, right click 1 hour, shift-click no end) or unmute, and start a warn, kick, ban or nickname in chat.
 - **Muted players:** everyone muted, online or not; click to unmute.
 - **Warps:** click to teleport; shift-click to delete.
+- **Groups and events:** everyone, the non-operators and each saved group. A group's panel brings them to you, sends them to spawn, freezes or unfreezes, heals, feeds, mutes (left click 10 minutes, right click 1 hour) or unmutes, switches game mode, turns PvP or flight on or off, starts a countdown, and starts an announcement, message or `/each` in chat. A Split button shuffles the non-operators into two teams (right click for four).
 - **World:** day, night, clear weather, rain and thunder, and a broadcast button.
 
-Requests expire after 60 seconds, or when either player leaves. Player data (homes, warnings, nickname, freeze, first and last seen) is saved in `world/serverutilitycommands/players/<uuid>.json`, and spawn, warps and mutes in `world/serverutilitycommands/server.json`.
+Requests expire after 60 seconds, or when either player leaves. Player data (homes, warnings, nickname, freeze, PvP, first and last seen) is saved in `world/serverutilitycommands/players/<uuid>.json`, and spawn, warps, mutes and groups in `world/serverutilitycommands/server.json`.
 
 ## Permissions
 
@@ -100,3 +160,5 @@ Java 25 is required. Pick the Minecraft version with `-Pmc`:
 Jars land in `fabric/build/libs` and `neoforge/build/libs`. The per-version dependency numbers live in `versions/<mc>.properties`.
 
 The build setup is based on [jaredlll08/MultiLoader-Template](https://github.com/jaredlll08/MultiLoader-Template) (CC0).
+
+## God bless, my friends. Jesus loves each and every one of us sinners.

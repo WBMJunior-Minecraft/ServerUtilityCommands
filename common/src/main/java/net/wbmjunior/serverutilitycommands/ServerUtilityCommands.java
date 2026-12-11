@@ -7,6 +7,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.wbmjunior.serverutilitycommands.command.AdminCommand;
 import net.wbmjunior.serverutilitycommands.command.BackCommand;
+import net.wbmjunior.serverutilitycommands.command.GroupActionCommands;
+import net.wbmjunior.serverutilitycommands.command.GroupCommands;
 import net.wbmjunior.serverutilitycommands.command.HomeCommands;
 import net.wbmjunior.serverutilitycommands.command.InventoryCommands;
 import net.wbmjunior.serverutilitycommands.command.ModerationCommands;
@@ -21,6 +23,7 @@ import net.wbmjunior.serverutilitycommands.data.PlayerData;
 import net.wbmjunior.serverutilitycommands.data.PlayerDataStore;
 import net.wbmjunior.serverutilitycommands.data.ServerDataStore;
 import net.wbmjunior.serverutilitycommands.gui.GuiMenu;
+import net.wbmjunior.serverutilitycommands.moderation.Announcements;
 import net.wbmjunior.serverutilitycommands.moderation.Freeze;
 import net.wbmjunior.serverutilitycommands.moderation.Mutes;
 import net.wbmjunior.serverutilitycommands.moderation.Vanish;
@@ -73,6 +76,8 @@ public final class ServerUtilityCommands {
         ModerationCommands.register(dispatcher);
         PlayerAdminCommands.register(dispatcher);
         PlayerCommands.register(dispatcher);
+        GroupCommands.register(dispatcher);
+        GroupActionCommands.register(dispatcher);
         AdminCommand.register(dispatcher);
         SucCommand.register(dispatcher);
     }
@@ -89,6 +94,7 @@ public final class ServerUtilityCommands {
         TpaRequests.clear();
         Vanish.clear();
         Afk.clear();
+        Announcements.clear();
         PlayerCommands.clear();
         PlayerDataStore.close();
         ServerDataStore.close();
@@ -122,6 +128,7 @@ public final class ServerUtilityCommands {
     public static void onServerTick(MinecraftServer server) {
         TpaRequests.tick(server);
         Freeze.tick(server);
+        Announcements.tick(server);
         if (++ticks % 20 == 0) {
             Afk.tick(server);
             // Keep open /admin menus current, like health and the server's tick speed.

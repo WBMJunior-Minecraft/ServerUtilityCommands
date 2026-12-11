@@ -23,7 +23,7 @@ import java.util.Map;
 
 /** /warp <name>, /warps for everyone; /setwarp <name> and /delwarp <name> for operators. */
 public final class WarpCommands {
-    private static final SuggestionProvider<CommandSourceStack> WARPS = Suggestions.of((source, builder) -> {
+    public static final SuggestionProvider<CommandSourceStack> WARPS = Suggestions.of((source, builder) -> {
         String typed = builder.getRemaining().toLowerCase(Locale.ROOT);
         for (String name : ServerDataStore.get().warps().keySet()) {
             if (name.startsWith(typed)) builder.suggest(name);
