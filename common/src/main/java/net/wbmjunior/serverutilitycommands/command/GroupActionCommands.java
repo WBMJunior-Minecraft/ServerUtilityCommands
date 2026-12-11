@@ -1,6 +1,9 @@
 package net.wbmjunior.serverutilitycommands.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.ParseResults;
+import com.mojang.brigadier.context.StringRange;
+import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
@@ -47,6 +50,54 @@ public final class GroupActionCommands {
         return builder.buildFuture();
     });
 
+    private static final SuggestionProvider<CommandSourceStack> SECONDS = Suggestions.of((source, builder) -> {
+        for (String seconds : List.of("3", "5", "10", "30", "60")) {
+            if (seconds.startsWith(builder.getRemaining())) builder.suggest(seconds);
+        }
+        return builder.buildFuture();
+    });
+
+    private static final String PLAYER = "{player}";
+
+    /**
+     * Completes the command /each runs as if it were typed on its own, and offers {player} where a word starts.
+     * {player} isn't a name the game knows, so it's read as @s while working out what can come next.
+     */
+    private static final SuggestionProvider<CommandSourceStack> EACH_COMMAND = Suggestions.of((source, builder) -> {
+        String typed = builder.getRemaining();
+        int slash = typed.startsWith("/") ? 1 : 0;
+        String inner = typed.substring(slash);
+        int base = builder.getStart() + slash;
+        StringBuilder forParse = new StringBuilder();
+        int lastSwap = 0;
+        int from = 0;
+        for (int at = inner.indexOf(PLAYER); at >= 0; at = inner.indexOf(PLAYER, from)) {
+            forParse.append(inner, from, at).append("@s");
+            from = at + PLAYER.length();
+            lastSwap = forParse.length();
+        }
+        forParse.append(inner.substring(from));
+        int shift = inner.length() - forParse.length();
+        int swapEnd = lastSwap;
+        CommandDispatcher<CommandSourceStack> dispatcher = source.getServer().getCommands().getDispatcher();
+        ParseResults<CommandSourceStack> parse = dispatcher.parse(forParse.toString(), source);
+        int wordStart = inner.lastIndexOf(' ') + 1;
+        String word = inner.substring(wordStart);
+        return dispatcher.getCompletionSuggestions(parse).thenApply(found -> {
+            List<Suggestion> out = new ArrayList<>();
+            for (Suggestion s : found.getList()) {
+                if (s.getRange().getStart() < swapEnd) continue;
+                StringRange range = StringRange.between(base + s.getRange().getStart() + shift, base + s.getRange().getEnd() + shift);
+                out.add(new Suggestion(range, s.getText(), s.getTooltip()));
+            }
+            if (wordStart > 0 && PLAYER.startsWith(word) && !word.equals(PLAYER)) {
+                out.add(new Suggestion(StringRange.between(base + wordStart, base + inner.length()), PLAYER,
+                        Component.literal("Each player's name")));
+            }
+            return com.mojang.brigadier.suggestion.Suggestions.create(builder.getInput(), out);
+        });
+    });
+
     private GroupActionCommands() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -81,7 +132,7 @@ public final class GroupActionCommands {
                         .executes(ctx -> notify(ctx, true)))));
         dispatcher.register(Commands.literal("countdown").requires(Perms.require(Perms.ANNOUNCE))
                 .then(Commands.literal("stop").executes(GroupActionCommands::countdownStop))
-                .then(Commands.argument("seconds", Args.word())
+                .then(Commands.argument("seconds", Args.word()).suggests(SECONDS)
                         .executes(ctx -> countdown(ctx, null, null))
                         .then(Targets.argument("players")
                                 .executes(ctx -> countdown(ctx, Targets.online(ctx, "players"), null))
@@ -90,7 +141,7 @@ public final class GroupActionCommands {
                                                 Args.getWord(ctx, "end message")))))));
 
         dispatcher.register(Commands.literal("each").requires(Perms.require(Perms.EACH))
-                .then(Targets.argument("players").then(Commands.argument("command", Args.greedy())
+                .then(Targets.argument("players").then(Commands.argument("command", Args.greedy()).suggests(EACH_COMMAND)
                         .executes(GroupActionCommands::each))));
     }
 

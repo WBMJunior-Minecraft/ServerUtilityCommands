@@ -19,6 +19,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.Suggestion;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.world.level.GameType;
 import net.wbmjunior.serverutilitycommands.command.SpawnCommands;
@@ -53,6 +54,7 @@ import net.wbmjunior.serverutilitycommands.teleport.Teleports;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -159,6 +161,7 @@ final class CommandSelfTest {
         moderation(alice, bob, carol);
         playerCommands(alice, bob, carol);
         groups(alice, bob, carol);
+        tabCompletion(alice, bob);
         adminMenus(alice, bob);
         configAndPermissions(alice, bob, carol);
         lastingVanish(bob);
@@ -512,6 +515,69 @@ final class CommandSelfTest {
         check("set replaces who's in it", members("reds") == 2);
         for (String name : List.of("reds", "blue", "squad1", "squad2", "it")) command(alice, "group delete " + name);
         check("delete removes groups", Groups.all().isEmpty());
+    }
+
+    /** What the game would offer when a player presses Tab after typing input (without the slash). */
+    private List<String> completions(ServerPlayer player, String input) {
+        var dispatcher = server.getCommands().getDispatcher();
+        List<String> out = new ArrayList<>();
+        for (Suggestion s : dispatcher.getCompletionSuggestions(dispatcher.parse(input, player.createCommandSourceStack()))
+                .join().getList()) {
+            out.add(s.getText());
+        }
+        return out;
+    }
+
+    private boolean offers(ServerPlayer player, String input, String... expected) {
+        List<String> got = completions(player, input);
+        for (String want : expected) {
+            if (!got.contains(want)) {
+                ServerUtilityCommands.LOG.info("SUC SELFTEST tab after '{}' gave {}", input, got);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void tabCompletion(ServerPlayer alice, ServerPlayer bob) {
+        command(alice, "group add red Bob");
+        command(alice, "team add selftest");
+
+        check("/group completes its subcommands",
+                offers(alice, "group ", "add", "remove", "set", "show", "list", "split", "pick", "rename", "delete", "clear"));
+        check("/group show completes saved group names", offers(alice, "group show ", "red"));
+        check("/group add completes group names", offers(alice, "group add r", "red"));
+        check("a player list completes names, groups and built-in lists",
+                offers(alice, "bring ", "Bob", "Carol", "#red", "#all", "#ops", "#nonops", "#near:", "#world:", "#team:", "#random:"));
+        check("a player list completes the next entry after a comma", offers(alice, "bring Bob,", "Carol", "#all"));
+        check("a player list completes after ! for leaving someone out", offers(alice, "bring #all,!", "Bob"));
+        check("#team: completes scoreboard teams", offers(alice, "bring #team:", "#team:selftest"));
+        check("#world: completes worlds", offers(alice, "bring #world:", "#world:overworld"));
+        check("#near: offers distances", offers(alice, "bring #near:", "#near:10"));
+        check("#random: offers counts", offers(alice, "bring #random:", "#random:3"));
+        check("selectors complete inside a list", offers(alice, "bring Bob,@", "@a"));
+        check("/send completes its destinations", offers(alice, "send #red ", "spawn", "here", "warp", "player"));
+        check("/send player completes the destination", offers(alice, "send #red player ", "Bob"));
+        check("/gm completes game modes and then players", offers(alice, "gm ", "creative", "survival")
+                && offers(alice, "gm creative ", "#all", "#red"));
+        check("/pvp completes on, off, list and then players", offers(alice, "pvp ", "on", "off", "list")
+                && offers(alice, "pvp off ", "#red"));
+        check("/notify and /announce complete players", offers(alice, "notify ", "#red") && offers(alice, "announce ", "#all"));
+        check("/countdown completes stop, seconds and then players", offers(alice, "countdown ", "stop", "10")
+                && offers(alice, "countdown 10 ", "#red"));
+        check("/each completes players", offers(alice, "each ", "#red"));
+        check("/each completes the command it runs", offers(alice, "each #red gi", "give"));
+        check("/each offers {player} where a name goes", offers(alice, "each #red give ", "{player}"));
+        check("/each completes past {player}", offers(alice, "each #red give {player} minecraft:brea", "minecraft:bread"));
+        check("/group split and pick offer counts", offers(alice, "group split #all ", "2")
+                && offers(alice, "group pick #all ", "1"));
+        check("list commands complete lists too", offers(alice, "mute ", "#red") && offers(alice, "freeze ", "#all")
+                && offers(alice, "heal ", "#nonops") && offers(alice, "fly #red ", "on", "off"));
+        check("a non-operator isn't offered group commands", completions(bob, "group ").isEmpty()
+                && completions(bob, "bring ").isEmpty());
+
+        command(alice, "team remove selftest");
+        command(alice, "group delete red");
     }
 
     private void adminMenus(ServerPlayer alice, ServerPlayer bob) {

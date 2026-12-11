@@ -64,7 +64,7 @@ Every operator command that takes `<players>` takes a list, written with commas 
 | `#random:3` | 3 random players from the rest of the list; on its own, from everyone online |
 | `@a[distance=..10]` | any vanilla selector that picks players |
 
-Tab completion offers names, groups and the built-in lists. A selector has to be the last entry in a list (`Bob,@a[team=red]` works, `@a,!Bob` doesn't), so use `#all,!Bob` to leave someone out. Saved groups keep offline members: mutes and warnings reach them, and other commands skip them and say how many were left out.
+Tab completion offers names, groups and the built-in lists, and continues after a comma or `!`. A selector has to be the last entry in a list (`Bob,@a[team=red]` works, `@a,!Bob` doesn't), so use `#all,!Bob` to leave someone out. Saved groups keep offline members: mutes and warnings reach them, and other commands skip them and say how many were left out.
 
 | Command | What it does |
 | --- | --- |

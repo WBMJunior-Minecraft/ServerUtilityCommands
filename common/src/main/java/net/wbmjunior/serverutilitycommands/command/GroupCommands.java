@@ -43,6 +43,16 @@ public final class GroupCommands {
         return builder.buildFuture();
     });
 
+    private static final SuggestionProvider<CommandSourceStack> TEAM_COUNTS = numbers("2", "3", "4");
+    private static final SuggestionProvider<CommandSourceStack> PICK_COUNTS = numbers("1", "2", "3");
+
+    private static SuggestionProvider<CommandSourceStack> numbers(String... values) {
+        return Suggestions.of((source, builder) -> {
+            for (String value : values) if (value.startsWith(builder.getRemaining())) builder.suggest(value);
+            return builder.buildFuture();
+        });
+    }
+
     private GroupCommands() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -68,12 +78,12 @@ public final class GroupCommands {
                 .then(Commands.literal("rename").then(Commands.argument("group", Args.word()).suggests(GROUPS)
                         .then(Commands.argument("new name", Args.word()).executes(GroupCommands::rename))))
                 .then(Commands.literal("split").then(Targets.argument("players")
-                        .then(Commands.argument("count", Args.word())
+                        .then(Commands.argument("count", Args.word()).suggests(TEAM_COUNTS)
                                 .executes(ctx -> split(ctx, "team"))
                                 .then(Commands.argument("prefix", Args.word())
                                         .executes(ctx -> split(ctx, Args.getWord(ctx, "prefix")))))))
                 .then(Commands.literal("pick").then(Targets.argument("players")
-                        .then(Commands.argument("count", Args.word())
+                        .then(Commands.argument("count", Args.word()).suggests(PICK_COUNTS)
                                 .then(Commands.argument("group", Args.word()).suggests(GROUPS)
                                         .executes(GroupCommands::pick))))));
     }

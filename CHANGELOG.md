@@ -35,6 +35,6 @@ Rewritten for Minecraft 26.x, with Fabric and NeoForge builds from one codebase.
 - `/heal`, `/feed`, `/fly`, `/god`, `/nick`, `/setnick`, `/broadcast`, `/afk` (with automatic AFK after 5 minutes) and `/rtp`.
 - Player lists: every operator command that takes players takes a comma list, like `Alice,Bob`, `#all,!Bob`, `#nonops`, `#near:20`, `#world:the_nether`, `#team:red`, `#random:3` or a selector, with tab completion. A list gets one summary line instead of a line per player.
 - Saved player groups with `/group`: add, remove, set, rename, delete, list and show, plus `/group split` for random even teams and `/group pick` for random players. Use one anywhere as `#name`.
-- Commands for events and game nights: `/bring`, `/send` (to spawn, a warp or a player), `/gm` for game mode, `/pvp on|off` per player, `/notify`, `/announce` (titles), `/countdown` and `/each`.
+- Commands for events and game nights: `/bring`, `/send` (to spawn, a warp or a player), `/gm` for game mode, `/pvp on|off` per player, `/notify`, `/announce` (titles), `/countdown` and `/each`. Tab completion covers every part of them, including the command `/each` runs and `{player}`.
 - `/fly` and `/god` take a list and an optional `on` or `off`.
 - A Groups and events screen in `/admin`, with buttons for a whole group at once.

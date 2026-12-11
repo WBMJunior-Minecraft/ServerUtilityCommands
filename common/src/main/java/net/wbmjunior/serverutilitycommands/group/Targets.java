@@ -310,6 +310,12 @@ public final class Targets {
             String name = builtIn[0];
             options.add(name.contains(":") ? name.substring(0, name.indexOf(':') + 1) : name);
         }
+        if (lower.startsWith("#near:")) {
+            for (String blocks : List.of("5", "10", "25", "50", "100")) options.add("#near:" + blocks);
+        }
+        if (lower.startsWith("#random:")) {
+            for (String count : List.of("1", "2", "3", "5")) options.add("#random:" + count);
+        }
         if (lower.startsWith("#team:")) {
             for (String team : server.getScoreboard().getTeamNames()) options.add("#team:" + team);
         }
