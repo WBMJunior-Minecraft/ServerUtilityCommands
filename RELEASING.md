@@ -1,7 +1,7 @@
 # Releasing
 
 Releases are built and published by `.github/workflows/release.yml`, which calls the
-shared release workflow in [WBMJunior/mod-workflows](https://github.com/WBMJunior/mod-workflows).
+shared release workflow in [WBMJunior-Minecraft/mod-workflows](https://github.com/WBMJunior-Minecraft/mod-workflows).
 
 ## Once: add the Modrinth token
 
