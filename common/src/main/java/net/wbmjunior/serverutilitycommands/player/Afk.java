@@ -11,11 +11,10 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * AFK status. Players can set it with /afk, and anyone idle for {@link #AUTO_AFK_MILLIS} is marked AFK
+ * AFK status. Players can set it with /afk, and anyone idle for the config's autoAfkMinutes is marked AFK
  * by themselves. Moving, chatting or using items clears it. AFK players show [AFK] in the tab list.
  */
 public final class Afk {
-    public static final long AUTO_AFK_MILLIS = 5 * 60_000L;
     /** Player -> the last action time the game had recorded when they went AFK. */
     private static final Map<UUID, Long> AFK = new HashMap<>();
 
@@ -48,11 +47,12 @@ public final class Afk {
     public static void tick(MinecraftServer server) {
         // The game records action times on this clock.
         long now = System.nanoTime() / 1_000_000L;
+        long autoAfk = net.wbmjunior.serverutilitycommands.config.Config.get().autoAfkMillis();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             Long since = AFK.get(player.getUUID());
             if (since != null) {
                 if (player.getLastActionTime() != since) setAfk(player, false);
-            } else if (now - player.getLastActionTime() >= AUTO_AFK_MILLIS) {
+            } else if (autoAfk > 0 && now - player.getLastActionTime() >= autoAfk) {
                 setAfk(player, true);
             }
         }

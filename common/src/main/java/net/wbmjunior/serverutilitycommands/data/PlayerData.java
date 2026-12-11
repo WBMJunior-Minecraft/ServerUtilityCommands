@@ -18,6 +18,8 @@ public final class PlayerData {
     private String nick;
     /** Where a frozen player is held, or null when they aren't frozen. */
     private StoredLocation frozenAt;
+    /** Whether they were vanished when they last left, so they can come back vanished. */
+    private boolean vanished;
 
     public Map<String, StoredLocation> homes() {
         if (homes == null) homes = new LinkedHashMap<>();
@@ -91,5 +93,13 @@ public final class PlayerData {
 
     public void setFrozenAt(StoredLocation frozenAt) {
         this.frozenAt = frozenAt;
+    }
+
+    public boolean vanished() {
+        return vanished;
+    }
+
+    public void setVanished(boolean vanished) {
+        this.vanished = vanished;
     }
 }

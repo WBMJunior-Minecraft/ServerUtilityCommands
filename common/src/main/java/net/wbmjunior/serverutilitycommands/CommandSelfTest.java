@@ -17,6 +17,8 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.wbmjunior.serverutilitycommands.config.Config;
 import net.wbmjunior.serverutilitycommands.data.Mute;
 import net.wbmjunior.serverutilitycommands.data.PlayerDataStore;
 import net.wbmjunior.serverutilitycommands.data.ServerDataStore;
@@ -27,15 +29,19 @@ import net.wbmjunior.serverutilitycommands.gui.screen.AdminHome;
 import net.wbmjunior.serverutilitycommands.gui.screen.MuteListGui;
 import net.wbmjunior.serverutilitycommands.gui.screen.PlayerListGui;
 import net.wbmjunior.serverutilitycommands.gui.screen.PlayerPanel;
+import net.wbmjunior.serverutilitycommands.inventory.CuriosAccess;
 import net.wbmjunior.serverutilitycommands.moderation.Freeze;
 import net.wbmjunior.serverutilitycommands.moderation.Mutes;
 import net.wbmjunior.serverutilitycommands.moderation.Vanish;
 import net.wbmjunior.serverutilitycommands.player.Afk;
 import net.wbmjunior.serverutilitycommands.player.DisplayNames;
 import net.wbmjunior.serverutilitycommands.util.Durations;
+import net.wbmjunior.serverutilitycommands.util.JsonFiles;
+import net.wbmjunior.serverutilitycommands.util.Perms;
 import net.wbmjunior.serverutilitycommands.teleport.Teleports;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -137,10 +143,109 @@ final class CommandSelfTest {
         alice.closeContainer();
         command(bob, "invsee Alice");
         check("a non-operator can't use invsee", !(bob.containerMenu instanceof ChestMenu));
+        curios(alice, bob);
 
         moderation(alice, bob, carol);
         playerCommands(alice, bob, carol);
         adminMenus(alice, bob);
+        configAndPermissions(alice, bob, carol);
+        lastingVanish(bob);
+    }
+
+    private void configAndPermissions(ServerPlayer alice, ServerPlayer bob, ServerPlayer carol) {
+        check("the config file is written with every setting", Config.file() != null && Files.exists(Config.file())
+                && readConfigFile().contains("permissionLevels") && readConfigFile().contains("\"warp.manage\""));
+
+        Config original = Config.get();
+        Config changed = copy(original);
+        changed.permissionLevels.put("fly", 0);
+        changed.disabledCommands.add("spawn");
+        changed.homes.max = 1;
+        changed.messages.broadcastPrefix = "[News] ";
+        Config.setForTest(changed);
+
+        command(bob, "fly");
+        check("a node set to level 0 lets everyone use it", bob.getAbilities().mayfly);
+        command(bob, "fly");
+        StoredLocation before = StoredLocation.of(alice);
+        ServerDataStore.get().setSpawn(StoredLocation.of(carol));
+        moveBy(alice, 33, 33);
+        StoredLocation moved = StoredLocation.of(alice);
+        command(alice, "spawn");
+        check("a switched-off command does nothing, even for operators", near(alice, moved));
+        Teleports.teleport(alice, level, before.x(), before.y(), before.z(), 0, 0);
+        command(bob, "sethome one");
+        command(bob, "sethome two");
+        check("the home limit comes from the config", PlayerDataStore.get(bob.getUUID()).homes().size() == 1);
+        command(bob, "delhome one");
+        clearSeen();
+        command(alice, "broadcast Maintenance soon");
+        check("the broadcast prefix comes from the config", saw("Carol", "[News] Maintenance soon"));
+
+        Config.setForTest(original);
+        Perms.Bridge real = Perms.bridge();
+        Perms.setBridge((player, node, fallback) -> {
+            if (player == bob && node == Perms.HEAL) return true;
+            if (player == alice && node == Perms.VANISH) return false;
+            return fallback;
+        });
+        try {
+            bob.setHealth(3f);
+            command(bob, "heal");
+            check("a permissions mod can let a non-operator use a node", bob.getHealth() == bob.getMaxHealth());
+            command(alice, "vanish");
+            check("a permissions mod can take a node from an operator", !Vanish.isVanished(alice));
+            check("other nodes still follow op levels", Perms.has(alice, Perms.FLY) && !Perms.has(bob, Perms.FLY));
+        } finally {
+            Perms.setBridge(real);
+        }
+
+        clearSeen();
+        command(bob, "suc reload");
+        check("a non-operator can't reload the config", !saw("Bob", "Reloaded"));
+        command(alice, "suc reload");
+        check("suc reload rereads the config", saw("Alice", "Reloaded"));
+    }
+
+    private void lastingVanish(ServerPlayer bob) {
+        ServerPlayer dave = join("Dave", true);
+        command(dave, "vanish");
+        check("vanish is remembered for the next log in", PlayerDataStore.get(dave.getUUID()).vanished());
+        server.getPlayerList().remove(dave);
+        Vanish.forget(dave);
+        clearSeen();
+        ServerPlayer back = join("Dave", true);
+        check("someone who left vanished comes back vanished", Vanish.isVanished(back));
+        check("nobody who can't see vanished players gets a join message", !saw("Bob", "Dave joined"));
+        check("operators are told who joined vanished", saw("Alice", "Dave joined vanished"));
+        check("Bob gets no tab list entry for Dave", !sentTabEntry("Bob", back.getUUID()));
+        check("Bob can't see Dave come back", !back.broadcastToPlayer(bob));
+        command(back, "vanish");
+        check("showing again is remembered too", !PlayerDataStore.get(back.getUUID()).vanished());
+        check("Bob sees Dave after he appears", back.broadcastToPlayer(bob));
+        server.getPlayerList().remove(back);
+    }
+
+    private static Config copy(Config config) {
+        return JsonFiles.GSON.fromJson(JsonFiles.GSON.toJson(config), Config.class);
+    }
+
+    private static String readConfigFile() {
+        try {
+            return Files.readString(Config.file());
+        } catch (java.io.IOException e) {
+            return "";
+        }
+    }
+
+    private boolean sentTabEntry(String player, UUID id) {
+        for (Object message : channels.get(player).outboundMessages()) {
+            if (message instanceof ClientboundPlayerInfoUpdatePacket update
+                    && update.entries().stream().anyMatch(entry -> id.equals(entry.profileId()))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void moderation(ServerPlayer alice, ServerPlayer bob, ServerPlayer carol) {
@@ -296,6 +401,54 @@ final class CommandSelfTest {
         if (player.containerMenu instanceof GuiMenu menu) menu.press(slot, false, false);
     }
 
+    /** /curiosee, only where Curios is installed (the NeoForge test servers for 26.1 to 26.3). */
+    private void curios(ServerPlayer alice, ServerPlayer bob) {
+        if (!CuriosAccess.available()) {
+            ServerUtilityCommands.LOG.info("SUC SELFTEST skipping /curiosee: Curios isn't installed");
+            return;
+        }
+        List<CuriosAccess.SlotRef> slots = curioSlots(bob);
+        if (slots != null && slots.isEmpty()) {
+            // Players may start with no Curios slots; Curios's own command gives Bob a ring slot.
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                    "curios add ring Bob 1");
+            slots = curioSlots(bob);
+        }
+        check("Curios slots can be read", slots != null);
+        if (slots == null) return;
+        ServerUtilityCommands.LOG.info("SUC SELFTEST Bob has {} Curios slots", slots.size());
+        clearSeen();
+        if (slots.isEmpty()) {
+            command(alice, "curiosee Bob");
+            check("curiosee says when a player has no Curios slots", saw("Alice", "has no Curios slots"));
+            return;
+        }
+        CuriosAccess.SlotRef first = slots.get(0);
+        ItemStack before = first.get();
+        first.set(new ItemStack(Items.EMERALD, 2));
+        command(alice, "curiosee Bob");
+        check("curiosee opens a chest view", alice.containerMenu instanceof ChestMenu);
+        check("curiosee shows Bob's first Curios slot first",
+                alice.containerMenu instanceof ChestMenu && alice.containerMenu.slots.get(0).getItem().is(Items.EMERALD));
+        if (alice.containerMenu instanceof ChestMenu) {
+            alice.containerMenu.slots.get(0).set(new ItemStack(Items.GOLD_INGOT));
+        }
+        check("changes in the view reach Bob's slot", first.get().is(Items.GOLD_INGOT));
+        alice.closeContainer();
+        first.set(before);
+        command(bob, "curiosee Alice");
+        check("a non-operator can't use curiosee", !(bob.containerMenu instanceof ChestMenu));
+    }
+
+    private static List<CuriosAccess.SlotRef> curioSlots(ServerPlayer player) {
+        try {
+            return CuriosAccess.slots(player);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            ServerUtilityCommands.LOG.error("SUC SELFTEST couldn't read Curios slots", e);
+            return null;
+        }
+    }
+
     private void clearSeen() {
         for (EmbeddedChannel channel : channels.values()) channel.outboundMessages().clear();
     }
@@ -318,6 +471,7 @@ final class CommandSelfTest {
         ServerPlayer player = new ServerPlayer(server, level, profile, ClientInformation.createDefault());
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         EmbeddedChannel channel = new EmbeddedChannel(connection);
+        ServerUtilityCommands.selfTestConnection.accept(connection);
         server.getPlayerList().placeNewPlayer(connection, player, cookie);
         if (name.equals("Alice")) aliceChannel = channel;
         channels.put(name, channel);

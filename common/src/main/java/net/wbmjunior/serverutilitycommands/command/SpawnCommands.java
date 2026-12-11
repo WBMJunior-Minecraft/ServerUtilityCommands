@@ -20,8 +20,8 @@ public final class SpawnCommands {
     private SpawnCommands() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("spawn").executes(SpawnCommands::spawn));
-        dispatcher.register(Commands.literal("setspawn").requires(Perms.OP).executes(SpawnCommands::setSpawn));
+        dispatcher.register(Commands.literal("spawn").requires(Perms.require(Perms.SPAWN)).executes(SpawnCommands::spawn));
+        dispatcher.register(Commands.literal("setspawn").requires(Perms.require(Perms.SET_SPAWN)).executes(SpawnCommands::setSpawn));
     }
 
     /** The spawn set with /setspawn, or the world spawn if none was set. */

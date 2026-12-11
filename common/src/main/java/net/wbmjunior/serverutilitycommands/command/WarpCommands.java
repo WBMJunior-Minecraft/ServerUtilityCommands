@@ -34,22 +34,20 @@ public final class WarpCommands {
     private WarpCommands() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("warp")
+        dispatcher.register(Commands.literal("warp").requires(Perms.require(Perms.WARP))
                 .executes(WarpCommands::list)
                 .then(Commands.argument("name", Args.word())
                         .suggests(WARPS)
                         .executes(WarpCommands::warp)));
 
-        dispatcher.register(Commands.literal("warps").executes(WarpCommands::list));
+        dispatcher.register(Commands.literal("warps").requires(Perms.require(Perms.WARP)).executes(WarpCommands::list));
 
-        dispatcher.register(Commands.literal("setwarp")
-                .requires(Perms.OP)
+        dispatcher.register(Commands.literal("setwarp").requires(Perms.require(Perms.MANAGE_WARPS))
                 .then(Commands.argument("name", Args.word())
                         .suggests(WARPS)
                         .executes(WarpCommands::setWarp)));
 
-        dispatcher.register(Commands.literal("delwarp")
-                .requires(Perms.OP)
+        dispatcher.register(Commands.literal("delwarp").requires(Perms.require(Perms.MANAGE_WARPS))
                 .then(Commands.argument("name", Args.word())
                         .suggests(WARPS)
                         .executes(WarpCommands::delWarp)));
@@ -75,7 +73,7 @@ public final class WarpCommands {
     private static int list(CommandContext<CommandSourceStack> ctx) {
         Map<String, StoredLocation> warps = ServerDataStore.get().warps();
         if (warps.isEmpty()) {
-            ctx.getSource().sendFailure(Messages.error(Perms.isOp(ctx.getSource())
+            ctx.getSource().sendFailure(Messages.error(Perms.has(ctx.getSource(), Perms.MANAGE_WARPS)
                     ? "There are no warps yet. Create one with /setwarp <name>"
                     : "There are no warps yet"));
             return 0;

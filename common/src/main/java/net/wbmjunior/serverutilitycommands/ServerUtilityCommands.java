@@ -2,6 +2,7 @@ package net.wbmjunior.serverutilitycommands;
 
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.Connection;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.wbmjunior.serverutilitycommands.command.AdminCommand;
@@ -12,8 +13,10 @@ import net.wbmjunior.serverutilitycommands.command.ModerationCommands;
 import net.wbmjunior.serverutilitycommands.command.PlayerAdminCommands;
 import net.wbmjunior.serverutilitycommands.command.PlayerCommands;
 import net.wbmjunior.serverutilitycommands.command.SpawnCommands;
+import net.wbmjunior.serverutilitycommands.command.SucCommand;
 import net.wbmjunior.serverutilitycommands.command.TpaCommands;
 import net.wbmjunior.serverutilitycommands.command.WarpCommands;
+import net.wbmjunior.serverutilitycommands.config.Config;
 import net.wbmjunior.serverutilitycommands.data.PlayerData;
 import net.wbmjunior.serverutilitycommands.data.PlayerDataStore;
 import net.wbmjunior.serverutilitycommands.data.ServerDataStore;
@@ -28,6 +31,9 @@ import net.wbmjunior.serverutilitycommands.teleport.TpaRequests;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.file.Path;
+import java.util.function.Consumer;
+
 /**
  * Loader-independent entry points. The Fabric and NeoForge modules only forward
  * their events here, so every command lives in common code.
@@ -35,6 +41,12 @@ import org.slf4j.LoggerFactory;
 public final class ServerUtilityCommands {
     public static final String MOD_ID = "serverutilitycommands";
     public static final Logger LOG = LoggerFactory.getLogger("Server Utility Commands");
+
+    /**
+     * Prepares a test player's fake connection. NeoForge sets this so the self-test's players accept every
+     * mod's network messages, as a real client with the same mods would. Only the self-test uses it.
+     */
+    public static Consumer<Connection> selfTestConnection = connection -> {};
 
     private static long startedAt = System.currentTimeMillis();
     private static int ticks;
@@ -44,6 +56,11 @@ public final class ServerUtilityCommands {
     /** When the server finished starting, in milliseconds since 1970. */
     public static long startedAt() {
         return startedAt;
+    }
+
+    /** Called once by the loader module when the mod loads, with the server's config folder. */
+    public static void init(Path configDir) {
+        Config.init(configDir);
     }
 
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -57,6 +74,7 @@ public final class ServerUtilityCommands {
         PlayerAdminCommands.register(dispatcher);
         PlayerCommands.register(dispatcher);
         AdminCommand.register(dispatcher);
+        SucCommand.register(dispatcher);
     }
 
     public static void onServerStarted(MinecraftServer server) {
@@ -77,11 +95,10 @@ public final class ServerUtilityCommands {
     }
 
     /**
-     * Hides vanished players from someone who just joined, records when they were first and last seen,
-     * shows their nickname and reminds them if they're muted.
+     * Records when a player was first and last seen, shows their nickname and reminds them if they're muted.
+     * Vanish has its own hooks in PlayerListMixin, so it runs the same way on every loader.
      */
     public static void onPlayerJoin(ServerPlayer player) {
-        Vanish.onJoin(player);
         PlayerData data = PlayerDataStore.get(player.getUUID());
         long now = System.currentTimeMillis();
         data.setName(player.getName().getString());
