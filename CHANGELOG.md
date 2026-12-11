@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.0
 
 Rewritten for Minecraft 26.x, with Fabric and NeoForge builds from one codebase.
 
