@@ -2,6 +2,7 @@ package net.wbmjunior.serverutilitycommands;
 
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.Connection;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.wbmjunior.serverutilitycommands.command.AdminCommand;
@@ -31,6 +32,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
+import java.util.function.Consumer;
 
 /**
  * Loader-independent entry points. The Fabric and NeoForge modules only forward
@@ -39,6 +41,12 @@ import java.nio.file.Path;
 public final class ServerUtilityCommands {
     public static final String MOD_ID = "serverutilitycommands";
     public static final Logger LOG = LoggerFactory.getLogger("Server Utility Commands");
+
+    /**
+     * Prepares a test player's fake connection. NeoForge sets this so the self-test's players accept every
+     * mod's network messages, as a real client with the same mods would. Only the self-test uses it.
+     */
+    public static Consumer<Connection> selfTestConnection = connection -> {};
 
     private static long startedAt = System.currentTimeMillis();
     private static int ticks;

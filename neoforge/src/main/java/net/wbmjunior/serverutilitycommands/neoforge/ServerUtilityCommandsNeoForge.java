@@ -18,12 +18,15 @@ import net.wbmjunior.serverutilitycommands.ServerUtilityCommands;
 import net.wbmjunior.serverutilitycommands.inventory.CuriosAccess;
 import net.wbmjunior.serverutilitycommands.player.DisplayNames;
 import net.wbmjunior.serverutilitycommands.util.Perms;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 /** NeoForge entry point. It only forwards loader events to the shared code. */
 @Mod(ServerUtilityCommands.MOD_ID)
 public final class ServerUtilityCommandsNeoForge {
     public ServerUtilityCommandsNeoForge(IEventBus modBus) {
         ServerUtilityCommands.init(FMLPaths.CONFIGDIR.get());
+        // Test players accept every mod's messages, as NeoForge's own game tests set up their fake players.
+        ServerUtilityCommands.selfTestConnection = NetworkRegistry::configureMockConnection;
         NeoForgePermissions permissions = new NeoForgePermissions();
         Perms.setBridge(permissions);
         NeoForge.EVENT_BUS.addListener((PermissionGatherEvent.Nodes event) -> permissions.gather(event));

@@ -471,6 +471,7 @@ final class CommandSelfTest {
         ServerPlayer player = new ServerPlayer(server, level, profile, ClientInformation.createDefault());
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         EmbeddedChannel channel = new EmbeddedChannel(connection);
+        ServerUtilityCommands.selfTestConnection.accept(connection);
         server.getPlayerList().placeNewPlayer(connection, player, cookie);
         if (name.equals("Alice")) aliceChannel = channel;
         channels.put(name, channel);
