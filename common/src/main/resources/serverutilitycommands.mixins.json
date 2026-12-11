@@ -10,6 +10,7 @@
     "PermissionProviderCheckMixin",
     "PlayerListMixin",
     "PlayerMixin",
+    "PlayerPvpMixin",
     "ServerGamePacketListenerImplMixin",
     "ServerPlayerMixin",
     "TrackedEntityInvoker"

@@ -18,7 +18,16 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.world.level.GameType;
+import net.wbmjunior.serverutilitycommands.command.SpawnCommands;
 import net.wbmjunior.serverutilitycommands.config.Config;
+import net.wbmjunior.serverutilitycommands.data.Group;
+import net.wbmjunior.serverutilitycommands.group.Groups;
+import net.wbmjunior.serverutilitycommands.group.Targets;
+import net.wbmjunior.serverutilitycommands.moderation.Announcements;
+import net.wbmjunior.serverutilitycommands.moderation.Pvp;
 import net.wbmjunior.serverutilitycommands.data.Mute;
 import net.wbmjunior.serverutilitycommands.data.PlayerDataStore;
 import net.wbmjunior.serverutilitycommands.data.ServerDataStore;
@@ -26,6 +35,8 @@ import net.wbmjunior.serverutilitycommands.data.StoredLocation;
 import net.wbmjunior.serverutilitycommands.gui.Gui;
 import net.wbmjunior.serverutilitycommands.gui.GuiMenu;
 import net.wbmjunior.serverutilitycommands.gui.screen.AdminHome;
+import net.wbmjunior.serverutilitycommands.gui.screen.GroupListGui;
+import net.wbmjunior.serverutilitycommands.gui.screen.GroupPanel;
 import net.wbmjunior.serverutilitycommands.gui.screen.MuteListGui;
 import net.wbmjunior.serverutilitycommands.gui.screen.PlayerListGui;
 import net.wbmjunior.serverutilitycommands.gui.screen.PlayerPanel;
@@ -147,6 +158,7 @@ final class CommandSelfTest {
 
         moderation(alice, bob, carol);
         playerCommands(alice, bob, carol);
+        groups(alice, bob, carol);
         adminMenus(alice, bob);
         configAndPermissions(alice, bob, carol);
         lastingVanish(bob);
@@ -356,6 +368,152 @@ final class CommandSelfTest {
         check("rtp has a cooldown for non-operators", near(carol, landed));
     }
 
+    private int members(String group) {
+        Group g = Groups.get(group);
+        return g == null ? -1 : g.members().size();
+    }
+
+    private boolean inGroup(String group, ServerPlayer player) {
+        Group g = Groups.get(group);
+        return g != null && g.members().containsKey(player.getUUID().toString());
+    }
+
+    private int picked(ServerPlayer source, String text) {
+        try {
+            return Targets.resolve(source.createCommandSourceStack(), text, false).size();
+        } catch (CommandSyntaxException e) {
+            return 0;
+        }
+    }
+
+    private static int bread(ServerPlayer player) {
+        int count = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (stack.is(Items.BREAD)) count += stack.getCount();
+        }
+        return count;
+    }
+
+    private boolean sawTitle(String player, String text) {
+        for (Object message : channels.get(player).outboundMessages()) {
+            if (message instanceof ClientboundSetTitleTextPacket title && title.text().getString().contains(text)) return true;
+        }
+        return false;
+    }
+
+    private void groups(ServerPlayer alice, ServerPlayer bob, ServerPlayer carol) {
+        // Lists and groups
+        command(bob, "group add red Carol");
+        check("a non-operator can't make groups", Groups.get("red") == null);
+        command(alice, "group add red Bob,Carol");
+        check("group add makes a group from a comma list", members("red") == 2);
+        command(alice, "group remove red Carol");
+        check("group remove takes a player out", members("red") == 1 && inGroup("red", bob));
+        command(alice, "group add blue #nonops,!Bob");
+        check("#nonops with !Bob picks only Carol", members("blue") == 1 && inGroup("blue", carol));
+        check("groups are saved with the server data", ServerDataStore.get().groups().containsKey("blue"));
+        command(alice, "group add bad.name Bob");
+        check("a group name with odd characters is refused", Groups.get("bad.name") == null);
+        command(alice, "group add all Bob");
+        check("a built-in list's name can't be used for a group", Groups.get("all") == null);
+        check("#all,!Alice picks the other two", picked(alice, "#all,!Alice") == 2);
+        check("#ops picks only operators", picked(alice, "#ops") == 1);
+        check("#random:1 picks one from the list", picked(alice, "Bob,Carol,#random:1") == 1);
+        check("a name that isn't online picks nobody", picked(alice, "Nobody123") == 0);
+
+        // Moderation on a list
+        command(alice, "freeze #nonops");
+        check("freeze on a list freezes Bob and Carol", Freeze.isFrozen(bob) && Freeze.isFrozen(carol));
+        command(alice, "unfreeze Bob,Carol");
+        check("unfreeze on a list frees them both", !Freeze.isFrozen(bob) && !Freeze.isFrozen(carol));
+        command(alice, "mute #red,#blue 5m");
+        check("mute on two groups mutes both players", Mutes.isMuted(bob.getUUID()) && Mutes.isMuted(carol.getUUID()));
+        command(alice, "unmute #nonops");
+        check("unmute on a list unmutes both", !Mutes.isMuted(bob.getUUID()) && !Mutes.isMuted(carol.getUUID()));
+        command(alice, "fly Bob,Carol on");
+        check("fly on gives a list flight", bob.getAbilities().mayfly && carol.getAbilities().mayfly);
+        command(alice, "fly Bob,Carol off");
+        check("fly off takes it from a list", !bob.getAbilities().mayfly && !carol.getAbilities().mayfly);
+        bob.setHealth(2f);
+        carol.setHealth(2f);
+        command(alice, "heal #nonops");
+        check("heal on a list heals everyone in it", bob.getHealth() == bob.getMaxHealth() && carol.getHealth() == carol.getMaxHealth());
+
+        // Moving players
+        moveBy(bob, 300, 0);
+        moveBy(carol, -300, 40);
+        command(alice, "bring #nonops");
+        check("bring teleports a list to you", near(bob, StoredLocation.of(alice)) && near(carol, StoredLocation.of(alice)));
+        check("#near:5 finds the players next to you", picked(alice, "#near:5") == 2);
+        command(alice, "freeze Bob");
+        moveBy(alice, 80, 80);
+        command(alice, "bring Bob");
+        Freeze.tick(server);
+        check("a frozen player you bring stays frozen at the new spot", Freeze.isFrozen(bob) && near(bob, StoredLocation.of(alice)));
+        command(alice, "unfreeze Bob");
+        command(alice, "send Bob,Carol spawn");
+        StoredLocation spawn = SpawnCommands.spawnPoint(server);
+        check("send to spawn teleports a list", near(bob, spawn) && near(carol, spawn));
+        command(alice, "send Carol player Alice");
+        check("send to a player teleports to them", near(carol, StoredLocation.of(alice)));
+        moveBy(bob, 50, 0);
+        StoredLocation carolWas = StoredLocation.of(carol);
+        command(bob, "bring Carol");
+        check("a non-operator can't bring", near(carol, carolWas));
+
+        // Game mode and PvP
+        command(alice, "gm creative #nonops");
+        check("gm creative on a list", bob.isCreative() && carol.isCreative());
+        command(alice, "gm s Bob,Carol");
+        check("gm s puts them back in survival", bob.gameMode() == GameType.SURVIVAL && carol.gameMode() == GameType.SURVIVAL);
+        boolean pvpBefore = carol.canHarmPlayer(bob);
+        command(alice, "pvp off Bob");
+        check("PvP off stops Bob hurting players", !bob.canHarmPlayer(carol));
+        check("PvP off stops players hurting Bob", !carol.canHarmPlayer(bob));
+        command(alice, "pvp on Bob");
+        check("PvP on puts it back as the world has it", carol.canHarmPlayer(bob) == pvpBefore && !Pvp.isOff(bob));
+
+        // Messages, titles and countdowns
+        clearSeen();
+        command(alice, "notify #red Meet at the arena");
+        check("notify reaches the group", saw("Bob", "Meet at the arena"));
+        check("notify doesn't reach anyone else", !saw("Carol", "Meet at the arena"));
+        clearSeen();
+        command(alice, "announce #nonops Round 2 | Get ready");
+        check("announce shows a title", sawTitle("Bob", "Round 2") && sawTitle("Carol", "Round 2"));
+        check("announce also writes it in chat", saw("Carol", "Get ready"));
+        clearSeen();
+        command(alice, "countdown 3 #nonops Fight!");
+        check("countdown starts with the first number", Announcements.running() == 1 && sawTitle("Bob", "3"));
+        for (int i = 0; i < 60; i++) Announcements.tick(server);
+        check("countdown ends with its message", Announcements.running() == 0 && sawTitle("Carol", "Fight!"));
+        command(alice, "countdown 30");
+        command(alice, "countdown stop");
+        check("countdown stop ends it", Announcements.running() == 0);
+
+        // Run a command for each player
+        int bobBread = bread(bob);
+        int carolBread = bread(carol);
+        command(alice, "each #nonops give {player} minecraft:bread 2");
+        check("each runs the command for every player", bread(bob) == bobBread + 2 && bread(carol) == carolBread + 2);
+        command(alice, "each #nonops say hi");
+        check("each without {player} does nothing", bread(bob) == bobBread + 2);
+
+        // Teams
+        command(alice, "group split #all 2 squad");
+        check("split makes two teams from everyone", members("squad1") + members("squad2") == 3
+                && members("squad1") >= 1 && members("squad2") >= 1);
+        command(alice, "group pick #nonops 1 it");
+        check("pick puts one random player in a group", members("it") == 1);
+        command(alice, "group rename red reds");
+        check("rename moves the group", Groups.get("red") == null && members("reds") == 1);
+        command(alice, "group set reds #nonops");
+        check("set replaces who's in it", members("reds") == 2);
+        for (String name : List.of("reds", "blue", "squad1", "squad2", "it")) command(alice, "group delete " + name);
+        check("delete removes groups", Groups.all().isEmpty());
+    }
+
     private void adminMenus(ServerPlayer alice, ServerPlayer bob) {
         command(bob, "admin");
         check("a non-operator can't open /admin", !(bob.containerMenu instanceof GuiMenu));
@@ -390,6 +548,22 @@ final class CommandSelfTest {
         press(alice, PlayerListGui.BACK);
         press(alice, AdminHome.MUTES);
         check("the mutes button opens the mute list", gui(alice) instanceof MuteListGui);
+        alice.closeContainer();
+
+        command(alice, "admin");
+        press(alice, AdminHome.GROUPS);
+        check("the groups button opens the group list", gui(alice) instanceof GroupListGui);
+        press(alice, GroupListGui.NONOPS);
+        check("clicking #nonops opens its group panel", gui(alice) instanceof GroupPanel);
+        bob.setHealth(2f);
+        press(alice, GroupPanel.HEAL);
+        check("the group heal button heals Bob", bob.getHealth() == bob.getMaxHealth());
+        press(alice, GroupPanel.FREEZE);
+        check("the group freeze button freezes everyone in it", Freeze.isFrozen(bob));
+        press(alice, GroupPanel.UNFREEZE);
+        check("the group unfreeze button frees them", !Freeze.isFrozen(bob));
+        press(alice, GroupPanel.BACK);
+        check("Back returns to the group list", gui(alice) instanceof GroupListGui);
         alice.closeContainer();
     }
 

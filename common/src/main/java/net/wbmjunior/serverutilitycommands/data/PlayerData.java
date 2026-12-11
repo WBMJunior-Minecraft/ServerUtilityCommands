@@ -20,6 +20,8 @@ public final class PlayerData {
     private StoredLocation frozenAt;
     /** Whether they were vanished when they last left, so they can come back vanished. */
     private boolean vanished;
+    /** Set with /pvp off: this player can't hurt other players or be hurt by them. */
+    private boolean pvpOff;
 
     public Map<String, StoredLocation> homes() {
         if (homes == null) homes = new LinkedHashMap<>();
@@ -101,5 +103,13 @@ public final class PlayerData {
 
     public void setVanished(boolean vanished) {
         this.vanished = vanished;
+    }
+
+    public boolean pvpOff() {
+        return pvpOff;
+    }
+
+    public void setPvpOff(boolean pvpOff) {
+        this.pvpOff = pvpOff;
     }
 }

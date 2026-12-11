@@ -6,7 +6,6 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.GameProfileArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -19,6 +18,8 @@ import net.wbmjunior.serverutilitycommands.data.PlayerData;
 import net.wbmjunior.serverutilitycommands.data.PlayerDataStore;
 import net.wbmjunior.serverutilitycommands.data.ServerDataStore;
 import net.wbmjunior.serverutilitycommands.data.Warning;
+import net.wbmjunior.serverutilitycommands.group.Report;
+import net.wbmjunior.serverutilitycommands.group.Targets;
 import net.wbmjunior.serverutilitycommands.moderation.Freeze;
 import net.wbmjunior.serverutilitycommands.moderation.Mutes;
 import net.wbmjunior.serverutilitycommands.moderation.PlayerActions;
@@ -27,6 +28,7 @@ import net.wbmjunior.serverutilitycommands.util.Durations;
 import net.wbmjunior.serverutilitycommands.util.Messages;
 import net.wbmjunior.serverutilitycommands.util.Perms;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.OptionalLong;
@@ -41,17 +43,17 @@ public final class PlayerAdminCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("mute").requires(Perms.require(Perms.MUTE))
-                .then(Commands.argument("players", GameProfileArgument.gameProfile())
+                .then(Targets.argument("players")
                         .executes(ctx -> mute(ctx, ""))
                         .then(Commands.argument("length and reason", Args.greedy())
                                 .executes(ctx -> mute(ctx, Args.getWord(ctx, "length and reason"))))));
         dispatcher.register(Commands.literal("unmute").requires(Perms.require(Perms.MUTE))
-                .then(Commands.argument("players", GameProfileArgument.gameProfile())
+                .then(Targets.argument("players")
                         .executes(PlayerAdminCommands::unmute)));
         dispatcher.register(Commands.literal("mutelist").requires(Perms.require(Perms.MUTE)).executes(PlayerAdminCommands::muteList));
 
         dispatcher.register(Commands.literal("warn").requires(Perms.require(Perms.WARN))
-                .then(Commands.argument("players", GameProfileArgument.gameProfile())
+                .then(Targets.argument("players")
                         .then(Commands.argument("reason", Args.greedy())
                                 .executes(PlayerAdminCommands::warn))));
         dispatcher.register(Commands.literal("warnings").requires(Perms.require(Perms.WARN))
@@ -63,10 +65,10 @@ public final class PlayerAdminCommands {
                                 .executes(PlayerAdminCommands::delWarn))));
 
         dispatcher.register(Commands.literal("freeze").requires(Perms.require(Perms.FREEZE))
-                .then(Commands.argument("players", EntityArgument.players())
+                .then(Targets.argument("players")
                         .executes(ctx -> freeze(ctx, true))));
         dispatcher.register(Commands.literal("unfreeze").requires(Perms.require(Perms.FREEZE))
-                .then(Commands.argument("players", EntityArgument.players())
+                .then(Targets.argument("players")
                         .executes(ctx -> freeze(ctx, false))));
 
         dispatcher.register(Commands.literal("whois").requires(Perms.require(Perms.WHOIS))
@@ -83,7 +85,7 @@ public final class PlayerAdminCommands {
 
     /** "/mute Bob", "/mute Bob 10m", "/mute Bob 1h spamming" or "/mute Bob spamming" (no end). */
     private static int mute(CommandContext<CommandSourceStack> ctx, String rest) throws CommandSyntaxException {
-        Collection<NameAndId> players = GameProfileArgument.getGameProfiles(ctx, "players");
+        Targets.Picked players = Targets.anyone(ctx, "players");
         String text = rest.trim();
         long millis = 0;
         String reason = text;
@@ -100,19 +102,31 @@ public final class PlayerAdminCommands {
             }
         }
         CommandSourceStack source = ctx.getSource();
-        for (NameAndId player : players) {
-            PlayerActions.mute(source, player.id(), player.name(), millis, reason, online(source.getServer(), player.id()));
+        boolean one = players.size() == 1;
+        Mute last = null;
+        for (Targets.Target player : players.targets()) {
+            last = PlayerActions.mute(source, player.id(), player.name(), millis, reason, player.player(), one);
+        }
+        if (!one && last != null) {
+            String why = last.reason().isBlank() ? "" : " (" + last.reason() + ")";
+            Report.done(source, "Muted", players.names(), " " + Mutes.describeLength(last) + why, players);
         }
         return players.size();
     }
 
     private static int unmute(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        int count = 0;
         CommandSourceStack source = ctx.getSource();
-        for (NameAndId player : GameProfileArgument.getGameProfiles(ctx, "players")) {
-            if (PlayerActions.unmute(source, player.id(), player.name(), online(source.getServer(), player.id()))) count++;
+        Targets.Picked players = Targets.anyone(ctx, "players");
+        boolean one = players.size() == 1;
+        List<String> unmuted = new ArrayList<>();
+        for (Targets.Target player : players.targets()) {
+            if (PlayerActions.unmute(source, player.id(), player.name(), player.player(), one)) unmuted.add(player.name());
         }
-        return count;
+        if (!one) {
+            if (unmuted.isEmpty()) throw Targets.error("None of them are muted");
+            Report.done(source, "Unmuted", unmuted, "", players);
+        }
+        return unmuted.size();
     }
 
     private static int muteList(CommandContext<CommandSourceStack> ctx) {
@@ -139,12 +153,14 @@ public final class PlayerAdminCommands {
     }
 
     private static int warn(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        Collection<NameAndId> players = GameProfileArgument.getGameProfiles(ctx, "players");
+        Targets.Picked players = Targets.anyone(ctx, "players");
         String reason = Args.getWord(ctx, "reason").trim();
         CommandSourceStack source = ctx.getSource();
-        for (NameAndId player : players) {
-            PlayerActions.warn(source, player.id(), player.name(), reason, online(source.getServer(), player.id()));
+        boolean one = players.size() == 1;
+        for (Targets.Target player : players.targets()) {
+            PlayerActions.warn(source, player.id(), player.name(), reason, player.player(), one);
         }
+        if (!one) Report.done(source, "Warned", players.names(), ": " + reason, players);
         return players.size();
     }
 
@@ -199,17 +215,23 @@ public final class PlayerAdminCommands {
     }
 
     private static int freeze(CommandContext<CommandSourceStack> ctx, boolean frozen) throws CommandSyntaxException {
-        int count = 0;
-        for (ServerPlayer player : EntityArgument.getPlayers(ctx, "players")) {
+        Targets.Picked players = Targets.online(ctx, "players");
+        boolean one = players.size() == 1;
+        List<String> changed = new ArrayList<>();
+        for (ServerPlayer player : players.players()) {
             if (Freeze.isFrozen(player) == frozen) {
-                ctx.getSource().sendFailure(Messages.error(frozen ? "%s is already frozen" : "%s isn't frozen",
+                if (one) ctx.getSource().sendFailure(Messages.error(frozen ? "%s is already frozen" : "%s isn't frozen",
                         player.getName().getString()));
                 continue;
             }
-            PlayerActions.setFrozen(ctx.getSource(), player, frozen);
-            count++;
+            PlayerActions.setFrozen(ctx.getSource(), player, frozen, one);
+            changed.add(player.getName().getString());
         }
-        return count;
+        if (!one) {
+            if (changed.isEmpty()) throw Targets.error(frozen ? "They're all frozen already" : "None of them are frozen");
+            Report.done(ctx.getSource(), frozen ? "Froze" : "Unfroze", changed, "", players);
+        }
+        return changed.size();
     }
 
     private static int whois(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
