@@ -161,4 +161,6 @@ Jars land in `fabric/build/libs` and `neoforge/build/libs`. The per-version depe
 
 The build setup is based on [jaredlll08/MultiLoader-Template](https://github.com/jaredlll08/MultiLoader-Template) (CC0).
 
-## God bless, my friends. Jesus loves each and every one of us sinners.
+---
+
+Nothing in this world is permanent, but truths like math clearly are. I hope you see the order of our universe and realize its creator is intentional. He desires a relationship with you. Jesus loves you, died for you, and lives again that you can live again free from the chains of evil. He has transformed my life, I pray He transforms yours. God bless!
