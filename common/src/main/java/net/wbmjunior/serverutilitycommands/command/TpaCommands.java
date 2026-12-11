@@ -13,31 +13,32 @@ import net.minecraft.server.level.ServerPlayer;
 import net.wbmjunior.serverutilitycommands.teleport.Teleports;
 import net.wbmjunior.serverutilitycommands.teleport.TpaRequests;
 import net.wbmjunior.serverutilitycommands.util.Messages;
+import net.wbmjunior.serverutilitycommands.util.Perms;
 
 /** /tpa, /tpahere, /tpaccept [player], /tpdeny [player], /tpacancel */
 public final class TpaCommands {
     private TpaCommands() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("tpa")
+        dispatcher.register(Commands.literal("tpa").requires(Perms.require(Perms.TPA))
                 .then(Commands.argument("player", EntityArgument.player())
                         .executes(ctx -> request(ctx, false))));
 
-        dispatcher.register(Commands.literal("tpahere")
+        dispatcher.register(Commands.literal("tpahere").requires(Perms.require(Perms.TPA))
                 .then(Commands.argument("player", EntityArgument.player())
                         .executes(ctx -> request(ctx, true))));
 
-        dispatcher.register(Commands.literal("tpaccept")
+        dispatcher.register(Commands.literal("tpaccept").requires(Perms.require(Perms.TPA))
                 .executes(ctx -> respond(ctx, null, true))
                 .then(Commands.argument("player", EntityArgument.player())
                         .executes(ctx -> respond(ctx, EntityArgument.getPlayer(ctx, "player"), true))));
 
-        dispatcher.register(Commands.literal("tpdeny")
+        dispatcher.register(Commands.literal("tpdeny").requires(Perms.require(Perms.TPA))
                 .executes(ctx -> respond(ctx, null, false))
                 .then(Commands.argument("player", EntityArgument.player())
                         .executes(ctx -> respond(ctx, EntityArgument.getPlayer(ctx, "player"), false))));
 
-        dispatcher.register(Commands.literal("tpacancel").executes(TpaCommands::cancel));
+        dispatcher.register(Commands.literal("tpacancel").requires(Perms.require(Perms.TPA)).executes(TpaCommands::cancel));
     }
 
     private static int request(CommandContext<CommandSourceStack> ctx, boolean here) throws CommandSyntaxException {
@@ -65,7 +66,7 @@ public final class TpaCommands {
                 .append(Component.literal(" "))
                 .append(Messages.button("Deny", "/tpdeny " + who, ChatFormatting.RED)));
         ctx.getSource().sendSuccess(() -> Messages.success("Teleport request sent to %s. It expires in %d seconds",
-                name(target), TpaRequests.TIMEOUT_TICKS / 20), false);
+                name(target), net.wbmjunior.serverutilitycommands.config.Config.get().teleportRequests.timeoutSeconds), false);
         return 1;
     }
 

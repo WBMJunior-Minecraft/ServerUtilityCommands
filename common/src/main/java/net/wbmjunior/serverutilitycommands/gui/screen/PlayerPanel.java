@@ -13,6 +13,7 @@ import net.wbmjunior.serverutilitycommands.moderation.Mutes;
 import net.wbmjunior.serverutilitycommands.moderation.PlayerActions;
 import net.wbmjunior.serverutilitycommands.teleport.Teleports;
 import net.wbmjunior.serverutilitycommands.util.Messages;
+import net.wbmjunior.serverutilitycommands.util.Perms;
 
 import java.util.UUID;
 
@@ -66,7 +67,8 @@ public final class PlayerPanel extends Gui {
         if (!flags.isEmpty()) head.line(flags, ChatFormatting.RED);
         set(HEAD, head.blank().hint("Click for full details in chat"), c -> Screens.run(viewer, "whois " + name));
 
-        if (!self) {
+        // Buttons that act directly only show for viewers allowed to do the same by command.
+        if (!self && Perms.isOp(viewer)) {
             set(TELEPORT, Icon.of(Items.ENDER_PEARL, "Teleport to " + name), c -> {
                 if (Teleports.teleport(viewer, player)) viewer.sendSystemMessage(Messages.success("Teleported to %s", name));
             });
@@ -77,14 +79,18 @@ public final class PlayerPanel extends Gui {
                     c -> Screens.run(viewer, "invsee " + name));
         }
         set(ENDER, Icon.of(Items.ENDER_CHEST, "Open ender chest"), c -> Screens.run(viewer, "endersee " + name));
-        set(HEAL, Icon.of(Items.GOLDEN_APPLE, "Heal").line("Full health, no fire, full air"), c -> {
-            PlayerActions.heal(player);
-            viewer.sendSystemMessage(Messages.success("Healed %s", name));
-        });
-        set(FEED, Icon.of(Items.COOKED_BEEF, "Feed").line("Full hunger and saturation"), c -> {
-            PlayerActions.feed(player);
-            viewer.sendSystemMessage(Messages.success("Fed %s", name));
-        });
+        if (Perms.has(viewer, Perms.HEAL)) {
+            set(HEAL, Icon.of(Items.GOLDEN_APPLE, "Heal").line("Full health, no fire, full air"), c -> {
+                PlayerActions.heal(player);
+                viewer.sendSystemMessage(Messages.success("Healed %s", name));
+            });
+        }
+        if (Perms.has(viewer, Perms.FEED)) {
+            set(FEED, Icon.of(Items.COOKED_BEEF, "Feed").line("Full hunger and saturation"), c -> {
+                PlayerActions.feed(player);
+                viewer.sendSystemMessage(Messages.success("Fed %s", name));
+            });
+        }
         GameType mode = player.gameMode();
         GameType next = switch (mode) {
             case SURVIVAL -> GameType.CREATIVE;
@@ -96,18 +102,24 @@ public final class PlayerPanel extends Gui {
                 .hint("Click to switch to " + next.getName()), c -> Screens.run(viewer, "gamemode " + next.getName() + " " + name));
 
         boolean flying = player.getAbilities().mayfly;
-        set(FLY, Icon.of(Items.FEATHER, "Flight: " + (flying ? "on" : "off")).glow(flying).blank().hint("Click to turn it " + (flying ? "off" : "on")),
-                c -> viewer.sendSystemMessage(Messages.success("Flight %s for %s", PlayerActions.toggleFly(player) ? "on" : "off", name)));
+        if (Perms.has(viewer, Perms.FLY)) {
+            set(FLY, Icon.of(Items.FEATHER, "Flight: " + (flying ? "on" : "off")).glow(flying).blank().hint("Click to turn it " + (flying ? "off" : "on")),
+                    c -> viewer.sendSystemMessage(Messages.success("Flight %s for %s", PlayerActions.toggleFly(player) ? "on" : "off", name)));
+        }
         boolean god = player.getAbilities().invulnerable;
-        set(GOD, Icon.of(Items.TOTEM_OF_UNDYING, "God mode: " + (god ? "on" : "off")).glow(god).blank().hint("Click to turn it " + (god ? "off" : "on")),
-                c -> viewer.sendSystemMessage(Messages.success("God mode %s for %s", PlayerActions.toggleGod(player) ? "on" : "off", name)));
-        if (!self) {
+        if (Perms.has(viewer, Perms.GOD)) {
+            set(GOD, Icon.of(Items.TOTEM_OF_UNDYING, "God mode: " + (god ? "on" : "off")).glow(god).blank().hint("Click to turn it " + (god ? "off" : "on")),
+                    c -> viewer.sendSystemMessage(Messages.success("God mode %s for %s", PlayerActions.toggleGod(player) ? "on" : "off", name)));
+        }
+        if (!self && Perms.has(viewer, Perms.FREEZE)) {
             boolean frozen = Freeze.isFrozen(player);
             set(FREEZE, Icon.of(Items.ICE, "Frozen: " + (frozen ? "yes" : "no")).glow(frozen).line("A frozen player can't move").blank()
                     .hint("Click to " + (frozen ? "unfreeze" : "freeze")), c -> PlayerActions.setFrozen(viewer.createCommandSourceStack(), player, !frozen));
         }
 
-        if (Mutes.isMuted(target)) {
+        if (!Perms.has(viewer, Perms.MUTE)) {
+            // No mute button for viewers who can't mute.
+        } else if (Mutes.isMuted(target)) {
             set(MUTE, Icon.of(Items.PAPER, "Unmute " + name).glow(true).line(PlayerActions.muteStatus(target)).blank()
                     .hint("Click to unmute"), c -> PlayerActions.unmute(viewer.createCommandSourceStack(), target, name, player));
         } else if (!self) {

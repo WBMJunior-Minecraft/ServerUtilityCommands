@@ -13,7 +13,7 @@ public final class AdminCommand {
     private AdminCommand() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("admin").requires(Perms.OP)
+        dispatcher.register(Commands.literal("admin").requires(Perms.require(Perms.ADMIN))
                 .executes(ctx -> {
                     new AdminHome(ctx.getSource().getPlayerOrException()).open();
                     return 1;

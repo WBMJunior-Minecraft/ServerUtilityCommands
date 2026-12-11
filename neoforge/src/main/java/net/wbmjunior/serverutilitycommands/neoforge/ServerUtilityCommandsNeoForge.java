@@ -2,7 +2,9 @@ package net.wbmjunior.serverutilitycommands.neoforge;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
@@ -10,14 +12,29 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.server.permission.events.PermissionGatherEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.wbmjunior.serverutilitycommands.ServerUtilityCommands;
+import net.wbmjunior.serverutilitycommands.inventory.CuriosAccess;
 import net.wbmjunior.serverutilitycommands.player.DisplayNames;
+import net.wbmjunior.serverutilitycommands.util.Perms;
 
 /** NeoForge entry point. It only forwards loader events to the shared code. */
 @Mod(ServerUtilityCommands.MOD_ID)
 public final class ServerUtilityCommandsNeoForge {
     public ServerUtilityCommandsNeoForge(IEventBus modBus) {
+        ServerUtilityCommands.init(FMLPaths.CONFIGDIR.get());
+        NeoForgePermissions permissions = new NeoForgePermissions();
+        Perms.setBridge(permissions);
+        NeoForge.EVENT_BUS.addListener((PermissionGatherEvent.Nodes event) -> permissions.gather(event));
+        if (ModList.get().isLoaded("curios")) {
+            try {
+                CuriosAccess.setProvider(CuriosReflection.create());
+                ServerUtilityCommands.LOG.info("Curios found, /curiosee is on");
+            } catch (ReflectiveOperationException | LinkageError e) {
+                ServerUtilityCommands.LOG.warn("Curios is installed but its API wasn't recognized, so /curiosee is off", e);
+            }
+        }
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) ->
                 ServerUtilityCommands.registerCommands(event.getDispatcher()));
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) ->

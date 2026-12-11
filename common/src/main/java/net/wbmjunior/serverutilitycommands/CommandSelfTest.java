@@ -17,6 +17,8 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.wbmjunior.serverutilitycommands.config.Config;
 import net.wbmjunior.serverutilitycommands.data.Mute;
 import net.wbmjunior.serverutilitycommands.data.PlayerDataStore;
 import net.wbmjunior.serverutilitycommands.data.ServerDataStore;
@@ -33,9 +35,12 @@ import net.wbmjunior.serverutilitycommands.moderation.Vanish;
 import net.wbmjunior.serverutilitycommands.player.Afk;
 import net.wbmjunior.serverutilitycommands.player.DisplayNames;
 import net.wbmjunior.serverutilitycommands.util.Durations;
+import net.wbmjunior.serverutilitycommands.util.JsonFiles;
+import net.wbmjunior.serverutilitycommands.util.Perms;
 import net.wbmjunior.serverutilitycommands.teleport.Teleports;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -141,6 +146,104 @@ final class CommandSelfTest {
         moderation(alice, bob, carol);
         playerCommands(alice, bob, carol);
         adminMenus(alice, bob);
+        configAndPermissions(alice, bob, carol);
+        lastingVanish(bob);
+    }
+
+    private void configAndPermissions(ServerPlayer alice, ServerPlayer bob, ServerPlayer carol) {
+        check("the config file is written with every setting", Config.file() != null && Files.exists(Config.file())
+                && readConfigFile().contains("permissionLevels") && readConfigFile().contains("\"warp.manage\""));
+
+        Config original = Config.get();
+        Config changed = copy(original);
+        changed.permissionLevels.put("fly", 0);
+        changed.disabledCommands.add("spawn");
+        changed.homes.max = 1;
+        changed.messages.broadcastPrefix = "[News] ";
+        Config.setForTest(changed);
+
+        command(bob, "fly");
+        check("a node set to level 0 lets everyone use it", bob.getAbilities().mayfly);
+        command(bob, "fly");
+        StoredLocation before = StoredLocation.of(alice);
+        ServerDataStore.get().setSpawn(StoredLocation.of(carol));
+        moveBy(alice, 33, 33);
+        StoredLocation moved = StoredLocation.of(alice);
+        command(alice, "spawn");
+        check("a switched-off command does nothing, even for operators", near(alice, moved));
+        Teleports.teleport(alice, level, before.x(), before.y(), before.z(), 0, 0);
+        command(bob, "sethome one");
+        command(bob, "sethome two");
+        check("the home limit comes from the config", PlayerDataStore.get(bob.getUUID()).homes().size() == 1);
+        command(bob, "delhome one");
+        clearSeen();
+        command(alice, "broadcast Maintenance soon");
+        check("the broadcast prefix comes from the config", saw("Carol", "[News] Maintenance soon"));
+
+        Config.setForTest(original);
+        Perms.Bridge real = Perms.bridge();
+        Perms.setBridge((player, node, fallback) -> {
+            if (player == bob && node == Perms.HEAL) return true;
+            if (player == alice && node == Perms.VANISH) return false;
+            return fallback;
+        });
+        try {
+            bob.setHealth(3f);
+            command(bob, "heal");
+            check("a permissions mod can let a non-operator use a node", bob.getHealth() == bob.getMaxHealth());
+            command(alice, "vanish");
+            check("a permissions mod can take a node from an operator", !Vanish.isVanished(alice));
+            check("other nodes still follow op levels", Perms.has(alice, Perms.FLY) && !Perms.has(bob, Perms.FLY));
+        } finally {
+            Perms.setBridge(real);
+        }
+
+        clearSeen();
+        command(bob, "suc reload");
+        check("a non-operator can't reload the config", !saw("Bob", "Reloaded"));
+        command(alice, "suc reload");
+        check("suc reload rereads the config", saw("Alice", "Reloaded"));
+    }
+
+    private void lastingVanish(ServerPlayer bob) {
+        ServerPlayer dave = join("Dave", true);
+        command(dave, "vanish");
+        check("vanish is remembered for the next log in", PlayerDataStore.get(dave.getUUID()).vanished());
+        server.getPlayerList().remove(dave);
+        Vanish.forget(dave);
+        clearSeen();
+        ServerPlayer back = join("Dave", true);
+        check("someone who left vanished comes back vanished", Vanish.isVanished(back));
+        check("nobody who can't see vanished players gets a join message", !saw("Bob", "Dave joined"));
+        check("operators are told who joined vanished", saw("Alice", "Dave joined vanished"));
+        check("Bob gets no tab list entry for Dave", !sentTabEntry("Bob", back.getUUID()));
+        check("Bob can't see Dave come back", !back.broadcastToPlayer(bob));
+        command(back, "vanish");
+        check("showing again is remembered too", !PlayerDataStore.get(back.getUUID()).vanished());
+        check("Bob sees Dave after he appears", back.broadcastToPlayer(bob));
+        server.getPlayerList().remove(back);
+    }
+
+    private static Config copy(Config config) {
+        return JsonFiles.GSON.fromJson(JsonFiles.GSON.toJson(config), Config.class);
+    }
+
+    private static String readConfigFile() {
+        try {
+            return Files.readString(Config.file());
+        } catch (java.io.IOException e) {
+            return "";
+        }
+    }
+
+    private boolean sentTabEntry(String player, UUID id) {
+        for (Object message : channels.get(player).outboundMessages()) {
+            if (message instanceof ClientboundPlayerInfoUpdatePacket update
+                    && update.entries().stream().anyMatch(entry -> id.equals(entry.profileId()))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void moderation(ServerPlayer alice, ServerPlayer bob, ServerPlayer carol) {

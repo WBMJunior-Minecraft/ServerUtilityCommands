@@ -40,39 +40,39 @@ public final class PlayerAdminCommands {
     private PlayerAdminCommands() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("mute").requires(Perms.OP)
+        dispatcher.register(Commands.literal("mute").requires(Perms.require(Perms.MUTE))
                 .then(Commands.argument("players", GameProfileArgument.gameProfile())
                         .executes(ctx -> mute(ctx, ""))
                         .then(Commands.argument("length and reason", Args.greedy())
                                 .executes(ctx -> mute(ctx, Args.getWord(ctx, "length and reason"))))));
-        dispatcher.register(Commands.literal("unmute").requires(Perms.OP)
+        dispatcher.register(Commands.literal("unmute").requires(Perms.require(Perms.MUTE))
                 .then(Commands.argument("players", GameProfileArgument.gameProfile())
                         .executes(PlayerAdminCommands::unmute)));
-        dispatcher.register(Commands.literal("mutelist").requires(Perms.OP).executes(PlayerAdminCommands::muteList));
+        dispatcher.register(Commands.literal("mutelist").requires(Perms.require(Perms.MUTE)).executes(PlayerAdminCommands::muteList));
 
-        dispatcher.register(Commands.literal("warn").requires(Perms.OP)
+        dispatcher.register(Commands.literal("warn").requires(Perms.require(Perms.WARN))
                 .then(Commands.argument("players", GameProfileArgument.gameProfile())
                         .then(Commands.argument("reason", Args.greedy())
                                 .executes(PlayerAdminCommands::warn))));
-        dispatcher.register(Commands.literal("warnings").requires(Perms.OP)
+        dispatcher.register(Commands.literal("warnings").requires(Perms.require(Perms.WARN))
                 .then(Commands.argument("player", GameProfileArgument.gameProfile())
                         .executes(PlayerAdminCommands::warnings)));
-        dispatcher.register(Commands.literal("delwarn").requires(Perms.OP)
+        dispatcher.register(Commands.literal("delwarn").requires(Perms.require(Perms.WARN))
                 .then(Commands.argument("player", GameProfileArgument.gameProfile())
                         .then(Commands.argument("number", Args.word())
                                 .executes(PlayerAdminCommands::delWarn))));
 
-        dispatcher.register(Commands.literal("freeze").requires(Perms.OP)
+        dispatcher.register(Commands.literal("freeze").requires(Perms.require(Perms.FREEZE))
                 .then(Commands.argument("players", EntityArgument.players())
                         .executes(ctx -> freeze(ctx, true))));
-        dispatcher.register(Commands.literal("unfreeze").requires(Perms.OP)
+        dispatcher.register(Commands.literal("unfreeze").requires(Perms.require(Perms.FREEZE))
                 .then(Commands.argument("players", EntityArgument.players())
                         .executes(ctx -> freeze(ctx, false))));
 
-        dispatcher.register(Commands.literal("whois").requires(Perms.OP)
+        dispatcher.register(Commands.literal("whois").requires(Perms.require(Perms.WHOIS))
                 .then(Commands.argument("player", GameProfileArgument.gameProfile())
                         .executes(PlayerAdminCommands::whois)));
-        dispatcher.register(Commands.literal("seen").requires(Perms.OP)
+        dispatcher.register(Commands.literal("seen").requires(Perms.require(Perms.SEEN))
                 .then(Commands.argument("player", GameProfileArgument.gameProfile())
                         .executes(PlayerAdminCommands::seen)));
     }

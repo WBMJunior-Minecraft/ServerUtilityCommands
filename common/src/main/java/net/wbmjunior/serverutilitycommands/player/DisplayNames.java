@@ -15,7 +15,6 @@ import java.util.function.Consumer;
 
 /** Nicknames and the [AFK] tag, in chat and in the tab list. */
 public final class DisplayNames {
-    public static final int MAX_NICK_LENGTH = 24;
 
     /**
      * Set by loaders that cache display names. NeoForge keeps the chat name until told to work it out

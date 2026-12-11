@@ -6,6 +6,7 @@
   "mixins": [
     "ChunkMapAccessor",
     "MsgCommandMixin",
+    "PermissionProviderCheckMixin",
     "PlayerListMixin",
     "PlayerMixin",
     "ServerGamePacketListenerImplMixin",

@@ -1,6 +1,15 @@
 package net.wbmjunior.serverutilitycommands.mixin;
 
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.wbmjunior.serverutilitycommands.moderation.Vanish;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.PlayerChatMessage;
 import net.minecraft.server.level.ServerPlayer;
@@ -11,7 +20,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Stops muted players' chat messages, and their /me and /say, from reaching anyone. */
+/**
+ * Stops muted players' chat messages, and their /me and /say, from reaching anyone. Also lets a player who
+ * logged out vanished come back in vanished, with no join message and no tab list entry for those who
+ * can't see vanished players.
+ */
 @Mixin(PlayerList.class)
 public abstract class PlayerListMixin {
     @Inject(method = "broadcastChatMessage(Lnet/minecraft/network/chat/PlayerChatMessage;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/chat/ChatType$Bound;)V",
@@ -25,5 +38,35 @@ public abstract class PlayerListMixin {
     private void serverutilitycommands$muteCommandChat(PlayerChatMessage message, CommandSourceStack source, ChatType.Bound type, CallbackInfo ci) {
         ServerPlayer sender = source.getPlayer();
         if (sender != null && Mutes.blockIfMuted(sender)) ci.cancel();
+    }
+
+    @Inject(method = "placeNewPlayer", at = @At("HEAD"))
+    private void serverutilitycommands$restoreVanish(Connection connection, ServerPlayer player, CommonListenerCookie cookie, CallbackInfo ci) {
+        Vanish.beforeJoin(player);
+    }
+
+    @Inject(method = "placeNewPlayer", at = @At("TAIL"))
+    private void serverutilitycommands$afterJoin(Connection connection, ServerPlayer player, CommonListenerCookie cookie, CallbackInfo ci) {
+        Vanish.onJoin(player);
+    }
+
+    @WrapWithCondition(method = "placeNewPlayer", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/players/PlayerList;broadcastSystemMessage(Lnet/minecraft/network/chat/Component;Z)V"))
+    private boolean serverutilitycommands$hideJoinMessage(PlayerList playerList, Component message, boolean overlay,
+                                                         @Local(argsOnly = true) ServerPlayer player) {
+        return !Vanish.isVanished(player);
+    }
+
+    @WrapOperation(method = "placeNewPlayer", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/players/PlayerList;broadcastAll(Lnet/minecraft/network/protocol/Packet;)V"))
+    private void serverutilitycommands$hideJoinTabEntry(PlayerList playerList, Packet<?> packet, Operation<Void> original,
+                                                       @Local(argsOnly = true) ServerPlayer player) {
+        if (!Vanish.isVanished(player)) {
+            original.call(playerList, packet);
+            return;
+        }
+        for (ServerPlayer viewer : playerList.getPlayers()) {
+            if (!Vanish.isHiddenFrom(player, viewer)) viewer.connection.send(packet);
+        }
     }
 }

@@ -35,6 +35,8 @@ jobs:
             unzip -l "$jar" | grep -q "net/wbmjunior/serverutilitycommands/gui/screen/AdminHome.class"
             unzip -l "$jar" | grep -q "net/wbmjunior/serverutilitycommands/command/PlayerAdminCommands.class"
             unzip -l "$jar" | grep -q "net/wbmjunior/serverutilitycommands/mixin/PlayerListMixin.class"
+            unzip -l "$jar" | grep -q "net/wbmjunior/serverutilitycommands/config/Config.class"
+            unzip -l "$jar" | grep -q "net/wbmjunior/serverutilitycommands/mixin/PermissionProviderCheckMixin.class"
             unzip -p "$jar" "$meta" | grep -q "serverutilitycommands.mixins.json"
             if unzip -p "$jar" "$meta" | grep -q '\${'; then
               echo "Unfilled placeholder in $meta"; exit 1

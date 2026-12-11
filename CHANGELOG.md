@@ -28,4 +28,8 @@ Rewritten for Minecraft 26.x, with Fabric and NeoForge builds from one codebase.
 - `/admin` dashboard: server status, player list and per-player panels, muted players, warps, and time and weather buttons. It's a chest menu, so players still don't need the mod.
 - Muting with a length and reason (`/mute`, `/unmute`, `/mutelist`). Muted players can't chat, use `/me` or send `/msg`.
 - Warnings (`/warn`, `/warnings`, `/delwarn`), `/freeze` and `/unfreeze`, `/whois` and `/seen`.
+- A config file, `config/serverutilitycommands.json`, for the home limit, request timeout, `/rtp` cooldown and radius, AFK time, nickname length, broadcast prefix, op levels and switched-off commands. `/suc reload` rereads it.
+- Permission nodes for every command, read from LuckPerms or any other permissions mod, with op levels as the fallback.
+- Vanish lasts through log-outs: a player who leaves vanished comes back vanished, with no join message or tab list entry for other players.
+- `/curiosee` on NeoForge with Curios installed.
 - `/heal`, `/feed`, `/fly`, `/god`, `/nick`, `/setnick`, `/broadcast`, `/afk` (with automatic AFK after 5 minutes) and `/rtp`.

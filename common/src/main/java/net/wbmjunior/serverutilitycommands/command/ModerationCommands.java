@@ -17,9 +17,9 @@ public final class ModerationCommands {
     private ModerationCommands() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("vanish").requires(Perms.OP).executes(ModerationCommands::vanish));
-        dispatcher.register(Commands.literal("v").requires(Perms.OP).executes(ModerationCommands::vanish));
-        dispatcher.register(Commands.literal("socialspy").requires(Perms.OP).executes(ModerationCommands::socialSpy));
+        dispatcher.register(Commands.literal("vanish").requires(Perms.require(Perms.VANISH)).executes(ModerationCommands::vanish));
+        dispatcher.register(Commands.literal("v").requires(Perms.require(Perms.VANISH)).executes(ModerationCommands::vanish));
+        dispatcher.register(Commands.literal("socialspy").requires(Perms.require(Perms.SOCIAL_SPY)).executes(ModerationCommands::socialSpy));
     }
 
     private static int vanish(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
