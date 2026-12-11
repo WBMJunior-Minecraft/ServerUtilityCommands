@@ -57,12 +57,25 @@ jobs:
             mkdir -p $loader/runs/server
             echo "eula=true" > $loader/runs/server/eula.txt
             printf 'online-mode=false\n' > $loader/runs/server/server.properties
+            if [ "$loader" = neoforge ]; then
+              # A small data pack that gives players one Curios ring slot, so /curiosee has a slot to show.
+              pack=$loader/runs/server/world/datapacks/suc_curios_test
+              mkdir -p $pack/data/suc_test/curios/entities
+              echo '{"pack":{"description":"SUC test: a Curios ring slot for players","min_format":101,"max_format":200}}' > $pack/pack.mcmeta
+              echo '{"entities":["minecraft:player"],"slots":["ring"]}' > $pack/data/suc_test/curios/entities/player.json
+              printf 'initial-enabled-packs=vanilla,file/suc_curios_test\n' >> $loader/runs/server/server.properties
+            fi
             log=$loader-server.log
             timeout 900 ./gradlew :$loader:runServer -Pmc=${{ matrix.mc }} --console=plain > "$log" 2>&1 < /dev/null || true
             grep "SUC SELFTEST" "$log" | sed 's/.*SUC SELFTEST/ /' || true
             if [ "$loader" = neoforge ] && [ "${{ matrix.mc }}" != "26.4" ] && ! grep -q "Curios found, /curiosee is on" "$log"; then
               tail -n 150 "$log"
               echo "::error::Curios didn't load on the NeoForge test server for ${{ matrix.mc }}, so /curiosee wasn't tested"
+              exit 1
+            fi
+            if [ "$loader" = neoforge ] && [ "${{ matrix.mc }}" != "26.4" ] && ! grep -q "SUC SELFTEST ok   curiosee shows" "$log"; then
+              grep -iE "curio|datapack|data pack" "$log" | tail -n 40
+              echo "::error::The test player had no Curios slot on ${{ matrix.mc }}, so /curiosee wasn't tested with an item"
               exit 1
             fi
             if grep -q "SUC SELFTEST PASSED" "$log"; then
