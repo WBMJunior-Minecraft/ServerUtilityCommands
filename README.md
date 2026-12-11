@@ -160,3 +160,5 @@ Java 25 is required. Pick the Minecraft version with `-Pmc`:
 Jars land in `fabric/build/libs` and `neoforge/build/libs`. The per-version dependency numbers live in `versions/<mc>.properties`.
 
 The build setup is based on [jaredlll08/MultiLoader-Template](https://github.com/jaredlll08/MultiLoader-Template) (CC0).
+
+## God bless, my friends. Jesus loves each and every one of us sinners.
